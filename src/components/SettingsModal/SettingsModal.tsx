@@ -46,8 +46,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Compute Device & Denoiser */}
           <section className="field-row">
             <div className="field-inline">
-              <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <Cpu size={14} color="#f59e0b" /> Cycles Compute Device
+              <strong style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                <Cpu size={14} color="var(--accent)" /> Cycles Compute Device
               </strong>
             </div>
             <div className="field-inline">
@@ -85,14 +85,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </section>
 
           {/* Blender Runtime */}
-          <section className="field-row" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+          <section className="field-row" style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
             <strong>Blender Runtime (4.2+ through 5.x)</strong>
             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
               {blender ? (
                 <>
                   Active: <strong>Blender {blender.version}</strong>{" "}
                   {blender.managed ? "(Managed Download)" : "(Installed)"}
-                  <div className="tabular" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                     {blender.path}
                   </div>
                 </>
@@ -116,16 +116,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </section>
 
           {/* Part Library & Custom Part Packs */}
-          <section className="field-row" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+          <section className="field-row" style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
             <div className="field-inline">
               <strong>Custom Part Packs (Fabuland, Bionicle, Decals)</strong>
               <div style={{ display: "flex", gap: 6 }}>
-                <button className="btn" onClick={onImportPackZip}>
-                  <PackagePlus size={13} />
+                <button className="btn btn-sm" onClick={onImportPackZip}>
+                  <PackagePlus size={12} />
                   Import .zip Pack
                 </button>
-                <button className="btn" onClick={onLinkPackFolder}>
-                  <FolderPlus size={13} />
+                <button className="btn btn-sm" onClick={onLinkPackFolder}>
+                  <FolderPlus size={12} />
                   Link Folder
                 </button>
               </div>
@@ -142,9 +142,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={pack.id}
                   className="field-inline"
                   style={{
-                    background: "var(--bg-elevated)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 7,
+                    background: "var(--bg-input)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-sm)",
                     padding: "7px 10px",
                   }}
                 >
@@ -156,7 +156,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </span>
                     </div>
                     <div
-                      className="tabular"
+                      className="mono"
                       style={{
                         fontSize: 10,
                         color: "var(--text-muted)",
@@ -170,11 +170,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                   <button
-                    className="btn btn-ghost"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => onRemovePack(pack.id)}
                     title="Remove pack"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={12} />
                   </button>
                 </div>
               ))
@@ -184,32 +184,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               style={{
                 fontSize: 11,
                 color: "var(--text-muted)",
-                background: "var(--bg-app)",
-                borderRadius: 7,
-                padding: "8px 10px",
+                background: "var(--bg-input)",
+                border: "1px solid var(--border-subtle)",
+                borderRadius: "var(--radius-sm)",
+                padding: "9px 11px",
                 display: "flex",
                 flexDirection: "column",
                 gap: 4,
               }}
             >
-              <div>
-                <strong>Auto-Discovered Studio Libraries:</strong>
+              <div style={{ color: "var(--text-secondary)" }}>
+                <strong>Auto-Discovered Studio Libraries</strong>
               </div>
-              <div className="tabular">
+              <div className="mono">
                 LDraw: {discovered?.studio_ldraw_dir || discovered?.standalone_ldraw_dir || "Not found"}
               </div>
-              <div className="tabular">
+              <div className="mono">
                 Studio CustomParts: {discovered?.studio_custom_parts_dir || "Not found"}
               </div>
-              <div className="tabular">
+              <div className="mono">
                 Studio Updates: {discovered?.studio_new_parts_updates_dir || "Not found"}
               </div>
-              <div className="tabular">
+              <div className="mono">
                 Studio HDRIs: {discovered?.studio_hdris.length ?? 0} discovered
               </div>
               <div style={{ marginTop: 4 }}>
                 <button
-                  className="btn"
+                  className="btn btn-sm"
                   disabled={Boolean(downloadStatus)}
                   onClick={onDownloadLdraw}
                 >

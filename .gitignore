@@ -1,6 +1,9 @@
 # Build & dependency artifacts
 node_modules/
 dist/
+website/.next/
+website/.vercel/
+website/out/
 target/
 src-tauri/target/
 src-tauri/gen/

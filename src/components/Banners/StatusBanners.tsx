@@ -141,12 +141,12 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
           </div>
           {showMissingList && (
             <div
-              className="tabular"
+              className="mono"
               style={{
                 fontSize: 11,
                 padding: "6px 8px",
-                background: "rgba(0,0,0,0.25)",
-                borderRadius: 6,
+                background: "rgba(0,0,0,0.28)",
+                borderRadius: 5,
                 maxHeight: 90,
                 overflowY: "auto",
               }}

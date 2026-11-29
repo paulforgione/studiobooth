@@ -18,22 +18,12 @@ export const HistoryStrip: React.FC<HistoryStripProps> = ({ onRevealOutput }) =>
 
   return (
     <div className="history-strip">
-      <div
-        style={{
-          minWidth: 118,
-          display: "flex",
-          flexDirection: "column",
-          gap: 5,
-          paddingRight: 8,
-          borderRight: "1px solid var(--border)",
-        }}
-      >
+      <div className="history-header-col">
         <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)" }}>
           Session Renders
         </span>
         <button
-          className={`btn ${viewMode === "live" ? "btn-primary" : ""}`}
-          style={{ height: 24, fontSize: 11 }}
+          className={`btn btn-sm ${viewMode === "live" ? "btn-primary" : ""}`}
           onClick={() => setViewMode("live")}
         >
           <Eye size={11} />
@@ -48,8 +38,8 @@ export const HistoryStrip: React.FC<HistoryStripProps> = ({ onRevealOutput }) =>
 
       {history.length === 0 ? (
         <div style={{ color: "var(--text-muted)", fontSize: 12, paddingLeft: 8 }}>
-          Completed Renders from this session appear here for instant inspection and A/B Split-Screen
-          Wipe comparison.
+          Completed renders from this session appear here for instant inspection and A/B split-screen
+          comparison.
         </div>
       ) : (
         history.map((item) => {
@@ -65,19 +55,10 @@ export const HistoryStrip: React.FC<HistoryStripProps> = ({ onRevealOutput }) =>
             >
               <img src={item.preview_image_path} alt={item.model_name} />
               <div className="history-card-meta">
-                <span className="tabular">{item.samples}spp</span>
-                <div style={{ display: "flex", gap: 4 }}>
+                <span className="tabular">{item.samples} spp</span>
+                <div style={{ display: "flex", gap: 3 }}>
                   <button
-                    style={{
-                      border: "none",
-                      background: isCompA || isCompB ? "var(--accent)" : "transparent",
-                      color: isCompA || isCompB ? "#121214" : "var(--text-secondary)",
-                      borderRadius: 3,
-                      padding: "0 3px",
-                      cursor: "pointer",
-                      fontSize: 9,
-                      fontWeight: 700,
-                    }}
+                    className={`history-icon-btn ${isCompA || isCompB ? "selected" : ""}`}
                     title="Select for A/B Split-Screen Wipe comparison"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -87,13 +68,7 @@ export const HistoryStrip: React.FC<HistoryStripProps> = ({ onRevealOutput }) =>
                     {isCompA ? "A" : isCompB ? "B" : <SlidersHorizontal size={10} />}
                   </button>
                   <button
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--text-secondary)",
-                      cursor: "pointer",
-                      padding: 0,
-                    }}
+                    className="history-icon-btn"
                     title="Reveal in file manager"
                     onClick={(e) => {
                       e.stopPropagation();

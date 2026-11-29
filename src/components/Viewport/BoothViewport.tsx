@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Box,
   Crosshair,
   FolderOpen,
   Layers,
   Pause,
+  Plus,
   RotateCcw,
   Square,
   SlidersHorizontal,
@@ -232,8 +234,8 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     const p1: [number, number] = [0, 0];
 
     if (wireframeSegments && wireframeSegments.length >= 6) {
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.82)";
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = "rgba(62, 174, 230, 0.88)";
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
       const len = wireframeSegments.length;
       for (let i = 0; i < len; i += 6) {
@@ -271,7 +273,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         [4, 5], [5, 6], [6, 7], [7, 4],
         [0, 4], [1, 5], [2, 6], [3, 7],
       ];
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+      ctx.strokeStyle = "rgba(62, 174, 230, 0.78)";
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       for (const [a, b] of edges) {
@@ -286,9 +288,9 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
       ctx.stroke();
     }
 
-    // Subtle orbit pivot reticle
+    // Subtle Studio-blue orbit pivot reticle
     if (projectFast(stage.camera.target[0], stage.camera.target[1], stage.camera.target[2], basis, p0)) {
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+      ctx.strokeStyle = "rgba(139, 217, 255, 0.94)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(p0[0], p0[1], 4.5, 0, Math.PI * 2);
@@ -454,7 +456,11 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
                 {itemB.elapsed_seconds}s)
               </span>
             </div>
-            <button className="btn" onClick={() => setViewMode("live")}>
+            <button
+              className="btn btn-sm"
+              style={{ pointerEvents: "auto" }}
+              onClick={() => setViewMode("live")}
+            >
               Return to Live Stage
             </button>
           </div>
@@ -497,7 +503,11 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
                 {item.width}×{item.height} · {item.samples} spp · {item.elapsed_seconds}s
               </span>
             </div>
-            <button className="btn" onClick={() => setViewMode("live")}>
+            <button
+              className="btn btn-sm"
+              style={{ pointerEvents: "auto" }}
+              onClick={() => setViewMode("live")}
+            >
               Back to Live Stage
             </button>
           </div>
@@ -518,130 +528,194 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const displaySrc = previewFrame?.preview_url || fallbackThumb;
   const showProgressBar =
     isQueueRendering || loadingModel || (progress !== null && progress.percent < 100);
+  const fileName = model
+    ? model.sourcePath.split(/[\\/]/).pop() || model.modelName
+    : "Untitled Stage";
 
   return (
-    <div ref={stageRef} className="viewport-stage">
-      {model && (
-        <div className="viewport-hud-top">
-          <div className="hud-pill">
-            {isQueueRendering ? (
-              <>
-                <strong>GPU Slot: Render Queue</strong>
-                <span>Preview paused while rendering</span>
-              </>
-            ) : previewFrame ? (
-              <>
-                <strong>Cycles Live</strong>
-                <span className="tabular">
-                  {previewFrame.tier} · {previewFrame.samples} spp · {previewFrame.elapsed_ms} ms
-                </span>
-              </>
-            ) : (
-              <span>{loadingModel ? "Building brick geometry..." : "Staging ready"}</span>
+    <div className="viewport-column">
+      {/* Studio Document Tab Bar */}
+      <div className="doc-tab-bar">
+        <div className="doc-tabs-left">
+          <div className="doc-tab" title={model?.sourcePath || "No model loaded"}>
+            <Box size={13} color="var(--accent)" />
+            <span>{fileName}</span>
+            {model && (
+              <span className="doc-tab-meta tabular">
+                {model.brickCount.toLocaleString()} pcs ({model.uniqueMeshes} unique)
+              </span>
             )}
           </div>
-          <div style={{ display: "flex", gap: 6, pointerEvents: "auto" }}>
+          <button
+            className="doc-tab-add"
+            onClick={onOpenModelPicker}
+            title="Open another model (.io / .ldr / .mpd)"
+          >
+            <Plus size={14} />
+          </button>
+        </div>
+
+        <div className="doc-tab-right">
+          {model && (
+            <div className="cycles-status-chip">
+              <span
+                className={`cycles-pulse ${
+                  !isQueueRendering && previewFrame?.tier === "settled" ? "settled" : ""
+                }`}
+              />
+              {isQueueRendering ? (
+                <span>
+                  <strong>Queue Rendering</strong> (preview paused)
+                </span>
+              ) : previewFrame ? (
+                <span className="tabular">
+                  <strong>Cycles</strong> {previewFrame.tier} · {previewFrame.samples} spp ·{" "}
+                  {previewFrame.elapsed_ms} ms
+                </span>
+              ) : (
+                <span>{loadingModel ? "Building brick geometry..." : "Ready"}</span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Neutral Slate Workbench */}
+      <div ref={stageRef} className={`viewport-stage ${!model && !loadingModel ? "is-empty" : ""}`}>
+        {model && (
+          <div className="viewport-corner-tools">
             {stage.camera.dof_enabled && !isQueueRendering && (
               <button
-                className={`btn ${dofPickMode ? "btn-primary" : ""}`}
+                className={`btn btn-sm ${dofPickMode ? "btn-primary" : ""}`}
                 onClick={() => setDofPickMode(!dofPickMode)}
                 title="Click any brick in the viewport to set exact DOF focus distance"
               >
-                <Crosshair size={13} />
-                {dofPickMode ? "Click a Brick..." : "Pick Focus"}
+                <Crosshair size={12} />
+                {dofPickMode ? "Click a brick..." : "Pick Focus"}
               </button>
             )}
-            <button className="btn" onClick={handleResetAutoFit} title="Reset to 3/4 Auto Fit">
-              <RotateCcw size={13} />
+            <button
+              className="btn btn-sm"
+              onClick={handleResetAutoFit}
+              title="Reset camera to Auto 3/4 Fit"
+            >
+              <RotateCcw size={12} />
               Fit
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {!model && !loadingModel ? (
-        <div className="empty-dropzone">
-          <FolderOpen size={34} color="#f59e0b" />
-          <h2>Open or Drop a BrickLink Studio Model</h2>
-          <p>
-            Drag &amp; drop a <code>.io</code>, <code>.ldr</code>, <code>.mpd</code> model (or a{" "}
-            <code>.hdr</code>/<code>.exr</code> environment or <code>.zip</code> Custom Part Pack)
-            anywhere in this window.
-          </p>
-          <button className="btn btn-primary" onClick={onOpenModelPicker}>
-            <FolderOpen size={14} />
-            Open Model (.io / .ldr / .mpd)
-          </button>
-        </div>
-      ) : (
-        <div className="viewport-frame-wrap" style={{ width: frameW, height: frameH }}>
-          {displaySrc && (
-            <img
-              className={`viewport-image ${
-                stage.background.mode === "transparent" ? "viewport-checker" : ""
+        {!model && !loadingModel ? (
+          <div className="empty-dropzone">
+            <div className="empty-icon-ring">
+              <FolderOpen size={24} />
+            </div>
+            <h2>Open or drop a BrickLink Studio model</h2>
+            <p>
+              Drop a <code>.io</code>, <code>.ldr</code>, or <code>.mpd</code> model anywhere in
+              this window — or drop a <code>.hdr</code>/<code>.exr</code> environment or{" "}
+              <code>.zip</code> Custom Part Pack.
+            </p>
+            <button className="btn btn-primary" onClick={onOpenModelPicker}>
+              <FolderOpen size={14} />
+              Open Model
+            </button>
+          </div>
+        ) : (
+          <div className="viewport-frame-wrap" style={{ width: frameW, height: frameH }}>
+            {displaySrc && (
+              <img
+                className={`viewport-image ${
+                  stage.background.mode === "transparent" ? "viewport-checker" : ""
+                }`}
+                style={{ opacity: isDragging ? 0.42 : 1, transition: "opacity 100ms ease" }}
+                src={displaySrc}
+                alt={model?.modelName || "Preview"}
+                draggable={false}
+              />
+            )}
+            <canvas
+              ref={canvasRef}
+              className={`viewport-overlay-canvas ${isDragging ? "dragging" : ""} ${
+                dofPickMode ? "dof-pick" : ""
               }`}
-              style={{ opacity: isDragging ? 0.45 : 1, transition: "opacity 100ms ease" }}
-              src={displaySrc}
-              alt={model?.modelName || "Preview"}
-              draggable={false}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onLostPointerCapture={handlePointerUp}
+              onWheel={handleWheel}
             />
-          )}
-          <canvas
-            ref={canvasRef}
-            className={`viewport-overlay-canvas ${isDragging ? "dragging" : ""} ${
-              dofPickMode ? "dof-pick" : ""
-            }`}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onLostPointerCapture={handlePointerUp}
-            onWheel={handleWheel}
-          />
-          {dofReticle && stage.camera.dof_enabled && (
-            <div
-              className="dof-reticle"
-              style={{ left: `${dofReticle.u * 100}%`, top: `${dofReticle.v * 100}%` }}
-              title={`Focused on ${dofReticle.partName} (${dofReticle.distance.toFixed(3)} m)`}
-            />
-          )}
-        </div>
-      )}
+            {dofReticle && stage.camera.dof_enabled && (
+              <div
+                className="dof-reticle"
+                style={{ left: `${dofReticle.u * 100}%`, top: `${dofReticle.v * 100}%` }}
+                title={`Focused on ${dofReticle.partName} (${dofReticle.distance.toFixed(3)} m)`}
+              />
+            )}
+          </div>
+        )}
 
-      {showProgressBar && (
-        <div className="render-progress-bar">
-          <div className="field-inline">
-            <span style={{ fontWeight: 500 }}>
-              {progress?.phase || (loadingModel ? "Extracting & Building Model..." : "Rendering...")}
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              {progress?.remaining && (
-                <span className="tabular" style={{ color: "var(--text-secondary)", fontSize: 11 }}>
-                  ETA {progress.remaining}
-                </span>
-              )}
-              <span className="tabular" style={{ fontSize: 11 }}>
-                {progress?.percent ?? 0}%
+        {showProgressBar && (
+          <div className="render-progress-bar">
+            <div className="field-inline">
+              <span style={{ fontWeight: 500 }}>
+                {progress?.phase || (loadingModel ? "Extracting & building model..." : "Rendering...")}
               </span>
-              {isQueueRendering && (
-                <>
-                  <button className="btn" onClick={onPauseQueueToStage}>
-                    <Pause size={12} />
-                    Pause Queue to Stage
-                  </button>
-                  <button className="btn btn-danger" onClick={onCancelRender}>
-                    <Square size={12} />
-                    Cancel
-                  </button>
-                </>
-              )}
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {progress?.remaining && (
+                  <span className="tabular" style={{ color: "var(--text-secondary)", fontSize: 11 }}>
+                    ETA {progress.remaining}
+                  </span>
+                )}
+                <span className="tabular" style={{ fontSize: 11 }}>
+                  {progress?.percent ?? 0}%
+                </span>
+                {isQueueRendering && (
+                  <>
+                    <button className="btn btn-sm" onClick={onPauseQueueToStage}>
+                      <Pause size={11} />
+                      Pause to Stage
+                    </button>
+                    <button className="btn btn-sm btn-danger" onClick={onCancelRender}>
+                      <Square size={11} />
+                      Cancel
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${progress?.percent ?? 15}%` }} />
             </div>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${progress?.percent ?? 15}%` }} />
-          </div>
+        )}
+      </div>
+
+      {/* Studio Workbench Status Footer */}
+      <div className="workbench-statusbar">
+        <div className="statusbar-group tabular">
+          <span className="statusbar-item">
+            <span className="statusbar-key">Output</span>
+            {stage.output.width}×{stage.output.height}
+          </span>
+          <span className="statusbar-item">
+            <span className="statusbar-key">Lens</span>
+            {stage.camera.orthographic ? "Orthographic" : `${stage.camera.focal_length_mm}mm`}
+          </span>
+          {model && (
+            <span className="statusbar-item">
+              <span className="statusbar-key">Angle</span>
+              {Math.round(stage.camera.azimuth_deg)}° / {Math.round(stage.camera.elevation_deg)}°
+            </span>
+          )}
         </div>
-      )}
+        <div className="statusbar-group">
+          <span>Drag: Orbit</span>
+          <span>Shift + Drag: Pan</span>
+          <span>Scroll: Zoom</span>
+        </div>
+      </div>
     </div>
   );
 };

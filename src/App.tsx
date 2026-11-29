@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Cpu, FolderOpen, Layers, ListOrdered, Settings, Upload } from "lucide-react";
+import {
+  Crosshair,
+  FolderOpen,
+  ListOrdered,
+  RotateCcw,
+  Settings,
+  Upload,
+} from "lucide-react";
 
 import { api } from "./api/tauriBridge";
 import { StatusBanners } from "./components/Banners/StatusBanners";
@@ -290,50 +297,107 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleResetAutoFit = useCallback(() => {
+    const state = useBoothStore.getState();
+    if (!state.model) return;
+    state.setStage((prev) => ({
+      ...prev,
+      camera: {
+        ...prev.camera,
+        preset_id: "auto",
+        auto_fit: false,
+        ...(state.model?.autoCamera ?? {}),
+      },
+    }));
+    setTimeout(() => triggerPreview(false), 20);
+  }, [triggerPreview]);
+
   const pendingJobs = store.queue.jobs.filter((j) => j.status === "pending").length;
+  const isQueueRendering = store.queue.active_job_id !== null;
 
   return (
     <div className="app-shell">
-      {/* Top Bar */}
+      {/* Studio Command Toolbar */}
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-          <span className="brand-title">Studio Booth</span>
-          <button className="btn" onClick={handleOpenModelPicker}>
-            <FolderOpen size={13} />
-            Open Model
-          </button>
-          {store.model && (
-            <div className="model-pill">
-              <Layers size={12} />
-              <strong>{store.model.modelName}</strong>
-              <span className="tabular">
-                {store.model.brickCount.toLocaleString()} bricks ({store.model.uniqueMeshes} unique)
-              </span>
+        <div className="topbar-left">
+          <div className="brand">
+            <div className="brand-mark" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
             </div>
-          )}
+            <div className="brand-text">
+              <span className="brand-title">Studio Booth</span>
+              <span className="brand-subtitle">Cycles Renderer</span>
+            </div>
+          </div>
+
+          <div className="toolbar-divider" />
+
+          <button
+            className="tool-btn"
+            onClick={handleOpenModelPicker}
+            title="Open a BrickLink Studio (.io) or LDraw (.ldr / .mpd) model"
+          >
+            <FolderOpen size={15} />
+            <span>Open</span>
+          </button>
+
+          <button
+            className="tool-btn"
+            disabled={!store.model}
+            onClick={handleResetAutoFit}
+            title="Reset camera to Auto 3/4 Fit"
+          >
+            <RotateCcw size={15} />
+            <span>Fit View</span>
+          </button>
+
+          <button
+            className={`tool-btn ${store.dofPickMode ? "active" : ""}`}
+            disabled={!store.model || isQueueRendering}
+            onClick={() => {
+              if (!store.stage.camera.dof_enabled) {
+                store.setStage((prev) => ({
+                  ...prev,
+                  camera: { ...prev.camera, dof_enabled: true },
+                }));
+              }
+              store.setDofPickMode(!store.dofPickMode);
+            }}
+            title="Click any brick in the viewport to lock Depth of Field focus"
+          >
+            <Crosshair size={15} />
+            <span>Focus</span>
+          </button>
         </div>
 
         <div className="topbar-actions">
-          <div className="gpu-badge" title="Active Cycles Compute Device">
-            <Cpu size={12} />
+          <div className="gpu-badge" title="Active Cycles GPU Compute Device">
+            <span className="gpu-dot" aria-hidden="true" />
             <span>{store.activeComputeLabel}</span>
           </div>
+
+          <div className="toolbar-divider" />
+
           <button
-            className={`btn ${store.queueDrawerOpen ? "btn-primary" : ""}`}
+            className={`tool-btn ${store.queueDrawerOpen ? "active" : ""}`}
             onClick={() => store.setQueueDrawerOpen(!store.queueDrawerOpen)}
+            title="Toggle Render Queue drawer"
           >
-            <ListOrdered size={13} />
-            Queue{pendingJobs > 0 ? ` (${pendingJobs})` : ""}
+            <ListOrdered size={15} />
+            <span>Queue</span>
+            {pendingJobs > 0 && <span className="tool-badge tabular">{pendingJobs}</span>}
           </button>
-          <button className="btn" onClick={() => store.setSettingsOpen(true)}>
-            <Settings size={13} />
-            Settings
+
+          <button
+            className={`tool-btn ${store.settingsOpen ? "active" : ""}`}
+            onClick={() => store.setSettingsOpen(true)}
+            title="Studio Booth Settings & Custom Part Packs"
+          >
+            <Settings size={15} />
+            <span>Settings</span>
           </button>
         </div>
       </header>
@@ -439,11 +503,13 @@ export const App: React.FC = () => {
       {dragHovering && (
         <div className="drop-overlay">
           <div className="drop-overlay-card">
-            <Upload size={34} color="#f59e0b" />
-            <strong style={{ fontSize: 16 }}>Drop to Load into Studio Booth</strong>
+            <div className="empty-icon-ring">
+              <Upload size={24} />
+            </div>
+            <strong style={{ fontSize: 15 }}>Drop to open in Studio Booth</strong>
             <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-              <code>.io</code> / <code>.ldr</code> / <code>.mpd</code> Model · <code>.hdr</code> /{" "}
-              <code>.exr</code> Lighting · <code>.zip</code> Custom Part Pack
+              <code>.io</code> / <code>.ldr</code> / <code>.mpd</code> model, <code>.hdr</code> /{" "}
+              <code>.exr</code> lighting, or <code>.zip</code> Custom Part Pack
             </span>
           </div>
         </div>

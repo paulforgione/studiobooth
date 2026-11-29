@@ -40,43 +40,43 @@ export const QueueDrawer: React.FC<QueueDrawerProps> = ({
         </button>
       </div>
 
-      <div style={{ padding: "8px 10px", display: "flex", gap: 6, borderBottom: "1px solid var(--border)" }}>
+      <div style={{ padding: "9px 10px", display: "flex", gap: 6, borderBottom: "1px solid var(--border-subtle)" }}>
         {isRunning ? (
           <>
-            <button className="btn" style={{ flex: 1 }} onClick={onPauseQueue}>
-              <Pause size={12} />
+            <button className="btn btn-sm" style={{ flex: 1 }} onClick={onPauseQueue}>
+              <Pause size={11} />
               Pause to Stage
             </button>
-            <button className="btn btn-danger" onClick={onCancelActive}>
-              <Square size={12} />
+            <button className="btn btn-sm btn-danger" onClick={onCancelActive}>
+              <Square size={11} />
               Cancel
             </button>
           </>
         ) : (
           <button
-            className="btn btn-primary"
+            className="btn btn-sm btn-primary"
             style={{ flex: 1 }}
             disabled={pendingCount === 0}
             onClick={onStartQueue}
           >
-            <Play size={12} />
+            <Play size={11} />
             Run Queue ({pendingCount})
           </button>
         )}
-        <button className="btn" onClick={onClearCompleted} title="Clear finished jobs">
+        <button className="btn btn-sm" onClick={onClearCompleted} title="Clear finished jobs">
           Clear Done
         </button>
       </div>
 
       <div className="queue-list">
         {queue.jobs.length === 0 ? (
-          <div style={{ padding: 20, textAlign: "center", color: "var(--text-muted)" }}>
-            No Render Jobs queued yet. Click <strong>Add to Queue</strong> to snapshot camera angles
+          <div style={{ padding: 20, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>
+            No render jobs queued yet. Click <strong>Add to Queue</strong> to snapshot camera angles
             or multiple models.
           </div>
         ) : (
           queue.jobs.map((job) => (
-            <div key={job.id} className="queue-item">
+            <div key={job.id} className={`queue-item ${job.status === "running" ? "running" : ""}`}>
               <div className="field-inline">
                 <strong style={{ fontSize: 12 }}>{job.model_name}</strong>
                 <span className={`status-pill status-${job.status}`}>{job.status}</span>
@@ -86,6 +86,7 @@ export const QueueDrawer: React.FC<QueueDrawerProps> = ({
                 {job.stage.output.format.toUpperCase()}
               </div>
               <div
+                className="mono"
                 style={{
                   fontSize: 10,
                   color: "var(--text-muted)",
@@ -98,10 +99,10 @@ export const QueueDrawer: React.FC<QueueDrawerProps> = ({
                 {job.output_path.split(/[\\/]/).pop()}
               </div>
               {job.error && (
-                <div style={{ fontSize: 11, color: "#fca5a5" }}>{job.error}</div>
+                <div style={{ fontSize: 11, color: "#ffa6a6" }}>{job.error}</div>
               )}
               <div className="field-inline" style={{ marginTop: 2 }}>
-                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                <span className="tabular" style={{ fontSize: 10, color: "var(--text-muted)" }}>
                   {job.elapsed_seconds != null ? `${job.elapsed_seconds}s` : ""}
                 </span>
                 {job.status !== "running" && (
