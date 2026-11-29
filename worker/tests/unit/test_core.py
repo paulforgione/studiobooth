@@ -70,6 +70,54 @@ def test_studio_color_definition_and_ldconfig_mapping(tmp_path: Path) -> None:
     assert chrome.finish == "CHROME"
 
 
+def test_gitd_and_luminous_color_luminance(tmp_path: Path) -> None:
+    ldconfig = tmp_path / "LDConfig.ldr"
+    ldconfig.write_text(
+        "0 !COLOUR Glow_In_Dark_Opaque CODE 21 VALUE #E0FFB0 EDGE #A4C374 ALPHA 250 LUMINANCE 15\n"
+        "0 !COLOUR Glow_In_Dark_Trans CODE 294 VALUE #BDC6AD EDGE #818A71 ALPHA 250 LUMINANCE 15\n",
+        encoding="utf-8",
+    )
+    studio_def = tmp_path / "StudioColorDefinition.txt"
+    studio_def.write_text(
+        "Studio Color Code\tBL Color Code\tLDraw Color Code\tLDD color code\tStudio Color Name\tBL Color Name\tLDraw Color Name\tLDD Color Name\tRGB value\tAlpha\tCategoryName\tColor Group Index\tnote\n"
+        "17\t17\t36\t41\tTrans-Red\tTrans-Red\tTrans_Red\tTr. Red\t#C81908\t0.5\tTransparent Colors\t1\to\n"
+        "46\t46\t21\t294\tGlow in Dark Opaque\tGlow in Dark Opaque\tGlow_In_Dark_Opaque\tPhosphorescent Green\t#DFFEAF\t0.98\tMilky Colors\t10\to\n",
+        encoding="utf-8",
+    )
+    custom_dir = tmp_path / "CustomColors"
+    custom_dir.mkdir()
+    (custom_dir / "CustomColorDefinition.txt").write_text(
+        "Studio Color Code\tBL Color Code\tLDraw Color Code\tLDD color code\tStudio Color Name\tBL Color Name\tLDraw Color Name\tLDD Color Name\tRGB value\tAlpha\tCategoryName\tColor Group Index\tnote\tEdge\tCMYK\tRenderGroup\n"
+        "509008\t17\t509008\t9008\tGlow in Dark Red\tTrans-Red\tGlow in Dark Red\tGlow in Dark Red\t#E0685C\t0.98\tMilky Colors\t1\tto_bl,to_ldd\t\t\tGlow in Dark(Render Only)\n"
+        "509016\t108\t509016\t9016\tGlowing Neon Green\tTrans-Bright Green\tGlowing Neon Green\tGlowing Neon Green\t#37FE00\t0.75\tTransparent Colors\t9\tto_bl,to_ldd\t\t\tGlowing Neon(Render Only)\n"
+        "509027\t12\t509027\t9027\tLuminous White\tTrans-Clear\tLuminous White\tLuminous White\t#FBFBFB\t0.62\tTransparent Colors\t-1\tto_bl,to_ldd\t\t\tLuminous(Render Only)\n",
+        encoding="utf-8",
+    )
+
+    reg = ColorRegistry()
+    reg.load_ldconfig(ldconfig)
+    reg.load_studio_color_definition(studio_def)
+
+    gitd = reg.resolve(21, "ldraw")
+    assert gitd.luminance > 0.5
+    assert gitd.finish == "MILKY"
+
+    gitd_red = reg.resolve(509008, "ldraw")
+    assert gitd_red.name == "Glow in Dark Red"
+    assert gitd_red.luminance > 0.5
+
+    neon = reg.resolve(509016, "ldraw")
+    assert neon.luminance >= 2.0
+
+    lumi = reg.resolve(509027, "ldraw")
+    assert lumi.luminance >= 4.0
+
+    # CustomColors fallback bl_code=17 must NOT clobber real Trans-Red (17)
+    trans_red = reg.resolve(17, "studio")
+    assert trans_red.name == "Trans-Red"
+    assert trans_red.luminance == 0.0
+
+
 def test_mpd_split_and_pe_tex_info_parsing(tmp_path: Path) -> None:
     # Minimal valid 1x1 PNG bytes
     tiny_png = base64.b64encode(

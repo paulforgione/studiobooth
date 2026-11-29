@@ -154,6 +154,7 @@ class LegoShaderFactory:
         color_output = hsv.outputs["Color"]
 
         # --- Optional PE_TEX_INFO UV Decal overlay ---
+        decal_alpha_sock = None
         if texture_path:
             tex_img = nodes.new("ShaderNodeTexImage")
             tex_img.name = "SB_DecalImage"
@@ -168,8 +169,47 @@ class LegoShaderFactory:
             links.new(color_output, mix_decal.inputs["A"])
             links.new(tex_img.outputs["Color"], mix_decal.inputs["B"])
             color_output = mix_decal.outputs["Result"]
+            decal_alpha_sock = tex_img.outputs["Alpha"]
 
         links.new(color_output, bsdf.inputs["Base Color"])
+
+        # --- Glow-in-the-Dark (GITD) / Glowing Neon / Luminous Emission ---
+        if bc.luminance > 0.0:
+            emit_col_sock = get_bsdf_input(bsdf, "Emission Color", "Emission")
+            emit_str_sock = get_bsdf_input(bsdf, "Emission Strength")
+            if emit_col_sock is not None:
+                # Authentic phosphorescent green-white glow tint for standard white/trans GITD
+                if bc.code in (294, 329, 601):
+                    emit_rgba = (0.58, 0.96, 0.42, 1.0)
+                elif bc.code == 21:
+                    emit_rgba = (0.64, 1.0, 0.36, 1.0)
+                else:
+                    emit_rgba = base_rgba
+                emit_col_sock.default_value = emit_rgba
+            if emit_str_sock is not None:
+                if decal_alpha_sock is not None:
+                    # Printed ink decals attenuate glow underneath so artwork stays crisp & legible
+                    decal_atten = nodes.new("ShaderNodeMath")
+                    decal_atten.operation = "MULTIPLY"
+                    decal_atten.location = (180, 140)
+                    decal_atten.inputs[1].default_value = 0.85
+                    links.new(decal_alpha_sock, decal_atten.inputs[0])
+
+                    inv_mask = nodes.new("ShaderNodeMath")
+                    inv_mask.operation = "SUBTRACT"
+                    inv_mask.use_clamp = True
+                    inv_mask.location = (310, 140)
+                    inv_mask.inputs[0].default_value = 1.0
+                    links.new(decal_atten.outputs["Value"], inv_mask.inputs[1])
+
+                    emit_mul = nodes.new("ShaderNodeMath")
+                    emit_mul.operation = "MULTIPLY"
+                    emit_mul.location = (430, 140)
+                    emit_mul.inputs[1].default_value = float(bc.luminance)
+                    links.new(inv_mask.outputs["Value"], emit_mul.inputs[0])
+                    links.new(emit_mul.outputs["Value"], emit_str_sock)
+                else:
+                    emit_str_sock.default_value = float(bc.luminance)
 
         # --- Procedural Surface Imperfections (Micro-Scratches + Fingerprints/Smudges) ---
         tex_coord = nodes.new("ShaderNodeTexCoord")

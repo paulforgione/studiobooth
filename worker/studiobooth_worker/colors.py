@@ -14,6 +14,7 @@ class BrickColor:
     rgb: tuple[float, float, float]  # sRGB 0..1
     alpha: float  # 0..1
     finish: str  # SOLID, TRANSPARENT, CHROME, METALLIC, PEARL, RUBBER, MILKY, GLITTER, SPECKLE, SATIN
+    luminance: float = 0.0  # Cycles emission strength (0 = non-emissive; >0 = GITD / Neon / Luminous)
 
 
 def _hex_to_srgb(hex_str: str) -> tuple[float, float, float]:
@@ -59,48 +60,100 @@ def _category_to_finish(category: str, alpha: float) -> str:
     return "SOLID"
 
 
+def _infer_luminance(name: str, category: str = "", raw_ldraw_lum: int | None = None) -> float:
+    """Return calibrated Cycles emission strength for GITD, Glowing Neon, and Luminous colors."""
+    hay = f"{name} {category}".lower().replace("_", " ")
+    if "luminous soft" in hay:
+        return 1.6
+    if "luminous" in hay:
+        return 4.2
+    if "glowing neon" in hay:
+        return 2.4
+    if "glow in dark" in hay or "glow in the dark" in hay or "phosphorescent" in hay or "gitd" in hay:
+        return 0.75
+    if raw_ldraw_lum is not None and raw_ldraw_lum > 0:
+        # LDraw LUMINANCE 15 -> ~0.75 (phosphorescent); higher values scale smoothly up to ~4.5
+        return max(0.35, min(5.0, raw_ldraw_lum / 20.0))
+    return 0.0
+
+
 # Minimal fallback LDraw color palette so rendering still works even without LDConfig.ldr.
-_BUILTIN_LDRAW_COLORS: dict[int, tuple[str, str, float, str]] = {
-    0: ("Black", "#1B2A34", 1.0, "SOLID"),
-    1: ("Blue", "#1E5AA8", 1.0, "SOLID"),
-    2: ("Green", "#00852B", 1.0, "SOLID"),
-    3: ("Dark Turquoise", "#069D9F", 1.0, "SOLID"),
-    4: ("Red", "#B40000", 1.0, "SOLID"),
-    5: ("Dark Pink", "#D3359D", 1.0, "SOLID"),
-    6: ("Brown", "#543324", 1.0, "SOLID"),
-    7: ("Light Gray", "#8A928D", 1.0, "SOLID"),
-    8: ("Dark Gray", "#545955", 1.0, "SOLID"),
-    9: ("Light Blue", "#97CBD9", 1.0, "SOLID"),
-    10: ("Bright Green", "#58AB41", 1.0, "SOLID"),
-    14: ("Yellow", "#FAC80A", 1.0, "SOLID"),
-    15: ("White", "#F4F4F4", 1.0, "SOLID"),
-    19: ("Tan", "#DEC69C", 1.0, "SOLID"),
-    25: ("Orange", "#D67923", 1.0, "SOLID"),
-    27: ("Lime", "#A5CA18", 1.0, "SOLID"),
-    28: ("Dark Tan", "#897D62", 1.0, "SOLID"),
-    33: ("Trans-Dark Blue", "#0020A0", 0.5, "TRANSPARENT"),
-    34: ("Trans-Green", "#237841", 0.5, "TRANSPARENT"),
-    36: ("Trans-Red", "#C91A09", 0.5, "TRANSPARENT"),
-    40: ("Trans-Black", "#635F52", 0.5, "TRANSPARENT"),
-    41: ("Trans-Medium Blue", "#559AB7", 0.5, "TRANSPARENT"),
-    42: ("Trans-Neon Green", "#C0FF00", 0.5, "TRANSPARENT"),
-    43: ("Trans-Light Blue", "#AEE9EF", 0.5, "TRANSPARENT"),
-    46: ("Trans-Yellow", "#F5CD2F", 0.5, "TRANSPARENT"),
-    47: ("Trans-Clear", "#FCFCFC", 0.5, "TRANSPARENT"),
-    57: ("Trans-Neon Orange", "#FF800D", 0.5, "TRANSPARENT"),
-    70: ("Reddish Brown", "#582A12", 1.0, "SOLID"),
-    71: ("Light Bluish Gray", "#A0A5A9", 1.0, "SOLID"),
-    72: ("Dark Bluish Gray", "#6C6E68", 1.0, "SOLID"),
-    179: ("Flat Silver", "#898788", 1.0, "METALLIC"),
-    297: ("Pearl Gold", "#AA7F2E", 1.0, "PEARL"),
-    334: ("Chrome Gold", "#DFC176", 1.0, "CHROME"),
-    383: ("Chrome Silver", "#E0E0E0", 1.0, "CHROME"),
+_BUILTIN_LDRAW_COLORS: dict[int, tuple[str, str, float, str, float]] = {
+    0: ("Black", "#1B2A34", 1.0, "SOLID", 0.0),
+    1: ("Blue", "#1E5AA8", 1.0, "SOLID", 0.0),
+    2: ("Green", "#00852B", 1.0, "SOLID", 0.0),
+    3: ("Dark Turquoise", "#069D9F", 1.0, "SOLID", 0.0),
+    4: ("Red", "#B40000", 1.0, "SOLID", 0.0),
+    5: ("Dark Pink", "#D3359D", 1.0, "SOLID", 0.0),
+    6: ("Brown", "#543324", 1.0, "SOLID", 0.0),
+    7: ("Light Gray", "#8A928D", 1.0, "SOLID", 0.0),
+    8: ("Dark Gray", "#545955", 1.0, "SOLID", 0.0),
+    9: ("Light Blue", "#97CBD9", 1.0, "SOLID", 0.0),
+    10: ("Bright Green", "#58AB41", 1.0, "SOLID", 0.0),
+    14: ("Yellow", "#FAC80A", 1.0, "SOLID", 0.0),
+    15: ("White", "#F4F4F4", 1.0, "SOLID", 0.0),
+    19: ("Tan", "#DEC69C", 1.0, "SOLID", 0.0),
+    21: ("Glow In Dark Opaque", "#DFFEAF", 0.98, "MILKY", 0.75),
+    25: ("Orange", "#D67923", 1.0, "SOLID", 0.0),
+    27: ("Lime", "#A5CA18", 1.0, "SOLID", 0.0),
+    28: ("Dark Tan", "#897D62", 1.0, "SOLID", 0.0),
+    33: ("Trans-Dark Blue", "#0020A0", 0.5, "TRANSPARENT", 0.0),
+    34: ("Trans-Green", "#237841", 0.5, "TRANSPARENT", 0.0),
+    36: ("Trans-Red", "#C91A09", 0.5, "TRANSPARENT", 0.0),
+    40: ("Trans-Black", "#635F52", 0.5, "TRANSPARENT", 0.0),
+    41: ("Trans-Medium Blue", "#559AB7", 0.5, "TRANSPARENT", 0.0),
+    42: ("Trans-Neon Green", "#C0FF00", 0.5, "TRANSPARENT", 0.0),
+    43: ("Trans-Light Blue", "#AEE9EF", 0.5, "TRANSPARENT", 0.0),
+    46: ("Trans-Yellow", "#F5CD2F", 0.5, "TRANSPARENT", 0.0),
+    47: ("Trans-Clear", "#FCFCFC", 0.5, "TRANSPARENT", 0.0),
+    57: ("Trans-Neon Orange", "#FF800D", 0.5, "TRANSPARENT", 0.0),
+    70: ("Reddish Brown", "#582A12", 1.0, "SOLID", 0.0),
+    71: ("Light Bluish Gray", "#A0A5A9", 1.0, "SOLID", 0.0),
+    72: ("Dark Bluish Gray", "#6C6E68", 1.0, "SOLID", 0.0),
+    179: ("Flat Silver", "#898788", 1.0, "METALLIC", 0.0),
+    294: ("Glow In Dark Trans", "#BCC5AC", 0.98, "MILKY", 0.75),
+    297: ("Pearl Gold", "#AA7F2E", 1.0, "PEARL", 0.0),
+    329: ("Glow In Dark White", "#ECECEC", 1.0, "MILKY", 0.75),
+    334: ("Chrome Gold", "#DFC176", 1.0, "CHROME", 0.0),
+    383: ("Chrome Silver", "#E0E0E0", 1.0, "CHROME", 0.0),
+    601: ("Glow In Dark White", "#BDC6AD", 0.98, "MILKY", 0.75),
+    # BrickLink Studio Render-Only Glow / Neon / Luminous fallback codes
+    509008: ("Glow in Dark Red", "#E0685C", 0.98, "MILKY", 0.75),
+    509009: ("Glow in Dark Orange", "#F0AB59", 0.98, "MILKY", 0.75),
+    509010: ("Glow in Dark Green", "#77BF90", 0.98, "MILKY", 0.75),
+    509011: ("Glow in Dark Blue", "#8C9DE6", 0.98, "MILKY", 0.75),
+    509012: ("Glow in Dark Purple", "#C38AD1", 0.98, "MILKY", 0.75),
+    509013: ("Glowing Neon Red", "#FF073A", 0.75, "TRANSPARENT", 2.4),
+    509014: ("Glowing Neon Orange", "#FE7F0C", 0.75, "TRANSPARENT", 2.4),
+    509015: ("Glowing Neon Yellow", "#FAFB22", 0.75, "TRANSPARENT", 2.4),
+    509016: ("Glowing Neon Green", "#37FE00", 0.75, "TRANSPARENT", 2.4),
+    509017: ("Glowing Neon Cyan", "#01FFFF", 0.75, "TRANSPARENT", 2.4),
+    509018: ("Glowing Neon Blue", "#035FFF", 0.75, "TRANSPARENT", 2.4),
+    509019: ("Glowing Neon Purple", "#A117F2", 0.75, "TRANSPARENT", 2.4),
+    509020: ("Glowing Neon Magenta", "#FE59C2", 0.75, "TRANSPARENT", 2.4),
+    509021: ("Luminous Soft White", "#FBFBFB", 0.62, "TRANSPARENT", 1.6),
+    509022: ("Luminous Soft Warm White", "#FED4AA", 0.62, "TRANSPARENT", 1.6),
+    509023: ("Luminous Soft Red", "#C81908", 0.62, "TRANSPARENT", 1.6),
+    509024: ("Luminous Soft Amber", "#F0A423", 0.62, "TRANSPARENT", 1.6),
+    509025: ("Luminous Soft Green", "#227740", 0.62, "TRANSPARENT", 1.6),
+    509026: ("Luminous Soft Blue", "#001F9F", 0.62, "TRANSPARENT", 1.6),
+    509027: ("Luminous White", "#FBFBFB", 0.62, "TRANSPARENT", 4.2),
+    509029: ("Luminous Red", "#C81908", 0.62, "TRANSPARENT", 4.2),
+    509030: ("Luminous Amber", "#F0A423", 0.62, "TRANSPARENT", 4.2),
+    509031: ("Luminous Orange", "#EF8E1B", 0.62, "TRANSPARENT", 4.2),
+    509032: ("Luminous Yellow", "#F4CC2E", 0.62, "TRANSPARENT", 4.2),
+    509033: ("Luminous Green", "#227740", 0.62, "TRANSPARENT", 4.2),
+    509034: ("Luminous Cyan", "#ADE8EE", 0.62, "TRANSPARENT", 4.2),
+    509035: ("Luminous Blue", "#001F9F", 0.62, "TRANSPARENT", 4.2),
+    509036: ("Luminous Purple", "#8429C4", 0.62, "TRANSPARENT", 4.2),
+    509037: ("Luminous Magenta", "#DE6594", 0.62, "TRANSPARENT", 4.2),
 }
 
 _LDCONFIG_RE = re.compile(
     r"^0\s+!COLOUR\s+(\S+)\s+CODE\s+(-?\d+)\s+VALUE\s+(#[0-9A-Fa-f]{6})(.*)$"
 )
 _ALPHA_RE = re.compile(r"\bALPHA\s+(\d+)")
+_LUMINANCE_RE = re.compile(r"\bLUMINANCE\s+(\d+)")
 
 
 class ColorRegistry:
@@ -111,13 +164,14 @@ class ColorRegistry:
         self.studio_colors: dict[int, BrickColor] = {}
         self.studio_to_ldraw: dict[int, int] = {}
 
-        for code, (name, hex_val, alpha, finish) in _BUILTIN_LDRAW_COLORS.items():
+        for code, (name, hex_val, alpha, finish, lum) in _BUILTIN_LDRAW_COLORS.items():
             self.ldraw_colors[code] = BrickColor(
                 code=code,
                 name=name,
                 rgb=_hex_to_srgb(hex_val),
                 alpha=alpha,
                 finish=finish,
+                luminance=lum,
             )
 
     def load_ldconfig(self, path: str | Path) -> int:
@@ -137,6 +191,10 @@ class ColorRegistry:
             am = _ALPHA_RE.search(rest)
             if am:
                 alpha = max(0.0, min(1.0, int(am.group(1)) / 255.0))
+            raw_lum: int | None = None
+            lm = _LUMINANCE_RE.search(rest)
+            if lm:
+                raw_lum = int(lm.group(1))
             rest_upper = rest.upper()
             if "CHROME" in rest_upper:
                 finish = "CHROME"
@@ -156,19 +214,20 @@ class ColorRegistry:
                 finish = "TRANSPARENT"
             else:
                 finish = "SOLID"
+            clean_name = name.replace("_", " ")
+            lum = _infer_luminance(clean_name, rest, raw_lum)
             self.ldraw_colors[code] = BrickColor(
                 code=code,
-                name=name.replace("_", " "),
+                name=clean_name,
                 rgb=_hex_to_srgb(hex_val),
                 alpha=alpha,
                 finish=finish,
+                luminance=lum,
             )
             count += 1
         return count
 
-    def load_studio_color_definition(self, path: str | Path) -> int:
-        """Load BrickLink Studio's tab-separated StudioColorDefinition.txt."""
-        p = Path(path)
+    def _load_studio_color_file(self, p: Path, is_render_only_custom: bool = False) -> int:
         if not p.is_file():
             return 0
         count = 0
@@ -181,9 +240,11 @@ class ColorRegistry:
             bl_code_s = cols[1].strip()
             ldraw_code_s = cols[2].strip()
             studio_name = cols[4].strip() or cols[6].strip() or f"Color {studio_code_s}"
+            lego_name = cols[7].strip() if len(cols) > 7 else ""
             rgb_hex = cols[8].strip()
             alpha_s = cols[9].strip()
             category = cols[10].strip()
+            render_group = cols[15].strip() if len(cols) > 15 else ""
 
             if not studio_code_s or not rgb_hex.startswith("#"):
                 continue
@@ -194,20 +255,24 @@ class ColorRegistry:
                 continue
 
             finish = _category_to_finish(category, alpha)
+            lum = _infer_luminance(f"{studio_name} {lego_name}", f"{category} {render_group}")
             bc = BrickColor(
                 code=studio_code,
                 name=studio_name,
                 rgb=_hex_to_srgb(rgb_hex),
                 alpha=alpha,
                 finish=finish,
+                luminance=lum,
             )
 
             # Prefer canonical entries ("o" in note col) over secondary LEGO duplicates.
             note = cols[12].strip() if len(cols) > 12 else ""
-            if studio_code not in self.studio_colors or note == "o":
+            if studio_code not in self.studio_colors or note == "o" or is_render_only_custom:
                 self.studio_colors[studio_code] = bc
 
-            if bl_code_s:
+            # For CustomColors render-only entries (e.g. 509008 Glow in Dark Red), bl_code is a
+            # fallback BrickLink color (e.g. 17 Trans-Red) — never overwrite real BrickLink IDs!
+            if bl_code_s and not is_render_only_custom:
                 try:
                     bl_code = int(bl_code_s)
                     if bl_code not in self.studio_colors or note == "o":
@@ -218,20 +283,31 @@ class ColorRegistry:
             if ldraw_code_s:
                 try:
                     ld_code = int(ldraw_code_s)
-                    if studio_code not in self.studio_to_ldraw or note == "o":
+                    if studio_code not in self.studio_to_ldraw or note == "o" or is_render_only_custom:
                         self.studio_to_ldraw[studio_code] = ld_code
-                    if ld_code not in self.ldraw_colors or note == "o":
+                    if ld_code not in self.ldraw_colors or note == "o" or is_render_only_custom:
                         self.ldraw_colors[ld_code] = BrickColor(
                             code=ld_code,
                             name=studio_name,
                             rgb=bc.rgb,
                             alpha=alpha,
                             finish=finish,
+                            luminance=lum,
                         )
                 except ValueError:
                     pass
 
             count += 1
+        return count
+
+    def load_studio_color_definition(self, path: str | Path) -> int:
+        """Load BrickLink Studio's StudioColorDefinition.txt and sibling CustomColors table."""
+        p = Path(path)
+        count = self._load_studio_color_file(p, is_render_only_custom=False)
+        # Also load Studio's Render-Only Glow-in-Dark / Glowing Neon / Luminous definitions
+        custom_colors_file = p.parent / "CustomColors" / "CustomColorDefinition.txt"
+        if custom_colors_file.is_file():
+            count += self._load_studio_color_file(custom_colors_file, is_render_only_custom=True)
         return count
 
     def resolve(self, code: int, color_space: str = "ldraw") -> BrickColor:

@@ -477,7 +477,7 @@ pub fn build_sbscene_with_ldr_tools(
             StudType::Normal
         },
         weld_vertices: true,
-        primitive_resolution: PrimitiveResolution::Normal,
+        primitive_resolution: PrimitiveResolution::High,
         scene_scale: 1.0,
     };
 

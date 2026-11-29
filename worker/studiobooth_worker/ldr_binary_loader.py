@@ -29,6 +29,175 @@ def _read_slice(buf: memoryview, spec: dict[str, Any], dtype: Any) -> np.ndarray
     return np.frombuffer(buf[offset : offset + count * itemsize], dtype=dtype)
 
 
+def _apply_crease_preserving_subdivision(
+    bpy_module: Any,
+    mesh: Any,
+    is_face_stud: np.ndarray,
+) -> Any:
+    """Smooth faceted curved LDraw surfaces with crease-preserving OpenSubdiv Catmull-Clark.
+
+    - Leaves flat rectangular bricks/plates/tiles 100% untouched (fast zero-overhead skip).
+    - Separates molded studs (`is_face_stud == 1`, already 48-sided via `p/48/`) so `LEGO`
+      stud lettering is never softened or bloated.
+    - Welds Type-2 split seams and tags all hard/material/boundary edges with `crease = 1.0`
+      + `sharp_edge = True`, pinning sharp corners (`crease_vert = 1.0`) while letting gentle
+      curved silhouette chains interpolate smoothly as cubic B-splines.
+    """
+    import bmesh
+
+    n_polys = len(mesh.polygons)
+    if n_polys == 0:
+        return mesh
+
+    has_stud_mask = is_face_stud.size == n_polys and bool(np.any(is_face_stud > 0))
+    n_body_faces = int(np.count_nonzero(is_face_stud == 0)) if has_stud_mask else n_polys
+    if n_body_faces == 0 or n_body_faces > 2800:
+        return mesh
+
+    try:
+        bm_full = bmesh.new()
+        bm_full.from_mesh(mesh)
+        bm_full.faces.ensure_lookup_table()
+        bm_full.edges.ensure_lookup_table()
+
+        stud_mesh = None
+        if has_stud_mask:
+            # Clone stud faces into a separate untouched mesh, remove them from bm_body
+            bm_stud = bm_full.copy()
+            bm_stud.faces.ensure_lookup_table()
+            non_stud_faces = [f for i, f in enumerate(bm_stud.faces) if i < n_polys and is_face_stud[i] == 0]
+            if non_stud_faces:
+                bmesh.ops.delete(bm_stud, geom=non_stud_faces, context="FACES")
+            stud_mesh = bpy_module.data.meshes.new(name=f"{mesh.name}_studs_tmp")
+            for mat in mesh.materials:
+                stud_mesh.materials.append(mat)
+            bm_stud.to_mesh(stud_mesh)
+            bm_stud.free()
+
+            stud_faces_in_body = [f for i, f in enumerate(bm_full.faces) if i < n_polys and is_face_stud[i] != 0]
+            if stud_faces_in_body:
+                bmesh.ops.delete(bm_full, geom=stud_faces_in_body, context="FACES")
+            bm_full.faces.ensure_lookup_table()
+            bm_full.edges.ensure_lookup_table()
+
+        # Fast check: only subdivide parts that genuinely contain curved smooth interior edges
+        min_curve_rad = math.radians(1.5)
+        max_curve_rad = math.radians(55.0)
+        has_curved_interior = False
+        for e in bm_full.edges:
+            if len(e.link_faces) == 2:
+                ang = e.calc_face_angle(0.0)
+                if min_curve_rad < ang < max_curve_rad:
+                    has_curved_interior = True
+                    break
+
+        if not has_curved_interior:
+            bm_full.free()
+            if stud_mesh is not None:
+                bpy_module.data.meshes.remove(stud_mesh, do_unlink=True)
+            return mesh
+
+        # Record all LDraw Type-2 split edges, sharp folds, and material boundaries BEFORE welding
+        sharp_angle_rad = math.radians(38.0)
+
+        def _qpt(co: Any) -> tuple[int, int, int]:
+            # LDU coordinates: 0.005 LDU (~0.002 mm) quantization matches Type-2 split seams cleanly
+            return (round(co.x * 200.0), round(co.y * 200.0), round(co.z * 200.0))
+
+        hard_pairs: set[tuple[tuple[int, int, int], tuple[int, int, int]]] = set()
+        for e in bm_full.edges:
+            is_hard_pre = (
+                len(e.link_faces) != 2
+                or e.calc_face_angle(0.0) >= sharp_angle_rad
+                or e.link_faces[0].material_index != e.link_faces[1].material_index
+            )
+            if is_hard_pre:
+                a, b = _qpt(e.verts[0].co), _qpt(e.verts[1].co)
+                hard_pairs.add((a, b) if a <= b else (b, a))
+
+        # Weld coincident Type-2 seam vertices (0.02 LDU = 0.008 mm)
+        bmesh.ops.remove_doubles(bm_full, verts=bm_full.verts, dist=0.02)
+        bm_full.edges.ensure_lookup_table()
+        bm_full.verts.ensure_lookup_table()
+
+        crease_edge = bm_full.edges.layers.float.get("crease_edge") or bm_full.edges.layers.float.new("crease_edge")
+        crease_vert = bm_full.verts.layers.float.get("crease_vert") or bm_full.verts.layers.float.new("crease_vert")
+
+        for e in bm_full.edges:
+            a, b = _qpt(e.verts[0].co), _qpt(e.verts[1].co)
+            key = (a, b) if a <= b else (b, a)
+            is_hard = (
+                key in hard_pairs
+                or len(e.link_faces) != 2
+                or e.calc_face_angle(0.0) >= sharp_angle_rad
+                or e.link_faces[0].material_index != e.link_faces[1].material_index
+            )
+            if is_hard:
+                e[crease_edge] = 1.0
+                e.smooth = False
+            else:
+                e[crease_edge] = 0.0
+                e.smooth = True
+
+        # Pin exact brick corners while letting gentle curved silhouette chains curve smoothly
+        corner_turn_rad = math.radians(142.0)
+        for v in bm_full.verts:
+            creased = [e for e in v.link_edges if e[crease_edge] > 0.5]
+            if len(creased) >= 3:
+                v[crease_vert] = 1.0
+            elif len(creased) == 2:
+                v1 = creased[0].other_vert(v).co - v.co
+                v2 = creased[1].other_vert(v).co - v.co
+                if v1.length > 1e-6 and v2.length > 1e-6 and v1.angle(v2) < corner_turn_rad:
+                    v[crease_vert] = 1.0
+
+        body_src = bpy_module.data.meshes.new(name=f"{mesh.name}_body_tmp")
+        for mat in mesh.materials:
+            body_src.materials.append(mat)
+        bm_full.to_mesh(body_src)
+        bm_full.free()
+        body_src.polygons.foreach_set("use_smooth", np.ones(len(body_src.polygons), dtype=bool))
+        body_src.update()
+
+        # Adaptive Catmull-Clark level: 2 for low-poly curved slopes/arches, 1 for medium meshes
+        levels = 2 if n_body_faces <= 350 else 1
+        tmp_obj = bpy_module.data.objects.new(f"{mesh.name}_subsurf_tmp", body_src)
+        bpy_module.context.scene.collection.objects.link(tmp_obj)
+        mod = tmp_obj.modifiers.new("SB_Subsurf", "SUBSURF")
+        mod.subdivision_type = "CATMULL_CLARK"
+        mod.levels = levels
+        mod.render_levels = levels
+        mod.use_creases = True
+        mod.uv_smooth = "PRESERVE_CORNERS"
+        mod.boundary_smooth = "PRESERVE_CORNERS"
+
+        deps = bpy_module.context.evaluated_depsgraph_get()
+        eval_obj = tmp_obj.evaluated_get(deps)
+        subdiv_mesh = bpy_module.data.meshes.new_from_object(
+            eval_obj, preserve_all_data_layers=True, depsgraph=deps
+        )
+        bpy_module.data.objects.remove(tmp_obj, do_unlink=True)
+        bpy_module.data.meshes.remove(body_src, do_unlink=True)
+
+        if stud_mesh is not None and len(stud_mesh.polygons) > 0:
+            bm_merge = bmesh.new()
+            bm_merge.from_mesh(subdiv_mesh)
+            bm_merge.from_mesh(stud_mesh)
+            bm_merge.to_mesh(subdiv_mesh)
+            bm_merge.free()
+            bpy_module.data.meshes.remove(stud_mesh, do_unlink=True)
+        elif stud_mesh is not None:
+            bpy_module.data.meshes.remove(stud_mesh, do_unlink=True)
+
+        subdiv_mesh.name = mesh.name
+        subdiv_mesh.validate(verbose=False)
+        subdiv_mesh.update()
+        bpy_module.data.meshes.remove(mesh, do_unlink=True)
+        return subdiv_mesh
+    except Exception:
+        return mesh
+
+
 def _create_blender_mesh(
     bpy_module: Any,
     geom_meta: dict[str, Any],
@@ -129,11 +298,17 @@ def _create_blender_mesh(
     mesh.validate(verbose=False)
     mesh.update()
 
+    # Smooth faceted curved surfaces cleanly with crease-preserving Catmull-Clark OpenSubdiv
+    # while leaving flat bricks, sharp 90° corners, and 48-sided molded stud logos untouched.
+    mesh = _apply_crease_preserving_subdivision(bpy_module, mesh, is_face_stud)
+
     # Store pre-transform loop normals so grainy-slope shaders detect angled slope faces accurately
     if has_grainy_slopes and len(mesh.loops) > 0:
         loop_normals = np.zeros(len(mesh.loops) * 3, dtype=np.float32)
         mesh.loops.foreach_get("normal", loop_normals)
-        norm_attr = mesh.attributes.new(name="ldr_normals", type="FLOAT_VECTOR", domain="CORNER")
+        norm_attr = mesh.attributes.get("ldr_normals") or mesh.attributes.new(
+            name="ldr_normals", type="FLOAT_VECTOR", domain="CORNER"
+        )
         norm_attr.data.foreach_set("vector", loop_normals)
 
     verts_3d = verts_flat.reshape((n_verts, 3))
