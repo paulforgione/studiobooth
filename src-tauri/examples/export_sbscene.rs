@@ -25,14 +25,14 @@ fn main() {
     }
     let discovered = discover_studio_paths(&settings);
     let extracted = prepare_model(model_path).expect("Failed to extract model");
-    let sbscene = build_sbscene_with_ldr_tools(
+    let built = build_sbscene_with_ldr_tools(
         &extracted,
         &settings,
         &discovered,
         &RealismSettings::default(),
     )
     .expect("Failed to build .sbscene via ldr_tools");
-    println!("{}", sbscene.display());
+    println!("{}", built.sbscene_path.display());
     // Keep extracted temp_dir alive so Blender can read the .sbscene + textures
     let _ = PathBuf::from(&extracted.ldr_entry_path);
 }

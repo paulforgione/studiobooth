@@ -48,6 +48,7 @@ pub fn run() {
                         .status(StatusCode::OK)
                         .header(CONTENT_TYPE, mime)
                         .header("Cache-Control", "no-store")
+                        .header("Access-Control-Allow-Origin", "*")
                         .body(bytes)
                         .unwrap();
                 }

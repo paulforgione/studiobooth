@@ -249,20 +249,44 @@ body,
 
 .viewport-frame-wrap {
   position: relative;
-  max-width: 100%;
-  max-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #121216;
 }
 
 .viewport-image {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  border-radius: 3px;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(20, 20, 24, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.drop-overlay-card {
+  padding: 28px 42px;
+  border-radius: 14px;
+  border: 2px dashed var(--accent);
+  background: rgba(27, 27, 32, 0.94);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .viewport-checker {
@@ -497,14 +521,19 @@ body,
 
 .inspector-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px 14px 16px;
+  overflow-x: hidden;
+  padding: 10px 14px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .inspector-section {
+  flex-shrink: 0;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 9px;

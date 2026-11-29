@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef } from "react";
-import { Cpu, FolderOpen, Layers, ListOrdered, Settings } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Cpu, FolderOpen, Layers, ListOrdered, Settings, Upload } from "lucide-react";
 
 import { api } from "./api/tauriBridge";
 import { StatusBanners } from "./components/Banners/StatusBanners";
@@ -22,6 +22,7 @@ import type {
 export const App: React.FC = () => {
   const store = useBoothStore();
   const previewDebounceRef = useRef<number | null>(null);
+  const [dragHovering, setDragHovering] = useState(false);
 
   const triggerPreview = useCallback((interactive: boolean) => {
     const state = useBoothStore.getState();
@@ -29,7 +30,12 @@ export const App: React.FC = () => {
     const send = () => {
       const latest = useBoothStore.getState();
       if (!latest.model) return;
-      api.updateStagePreview(latest.stage, 960, 540, interactive).catch((err) => {
+      // Match preview aspect ratio cleanly to selected output resolution (max side 960px)
+      const aspect = latest.stage.output.width / Math.max(1, latest.stage.output.height);
+      const maxSide = 960;
+      const vpW = aspect >= 1 ? maxSide : Math.max(240, Math.round(maxSide * aspect));
+      const vpH = aspect >= 1 ? Math.max(240, Math.round(maxSide / aspect)) : maxSide;
+      api.updateStagePreview(latest.stage, vpW, vpH, interactive).catch((err) => {
         useBoothStore.getState().setError(String(err));
       });
     };
@@ -77,6 +83,22 @@ export const App: React.FC = () => {
           }));
         } else {
           useBoothStore.getState().setModelLoaded(loaded, res.thumbnail_url, computeLabel);
+        }
+
+        // Load per-piece 3D wireframe geometry (from Rust ldr_tools) for 60fps orbit drag overlay
+        if (res.wireframe_url) {
+          fetch(res.wireframe_url)
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .then((buf) => {
+              useBoothStore
+                .getState()
+                .setWireframeSegments(buf ? new Float32Array(buf) : null);
+            })
+            .catch(() => {
+              useBoothStore.getState().setWireframeSegments(null);
+            });
+        } else {
+          useBoothStore.getState().setWireframeSegments(null);
         }
 
         // Kick off initial Cycles progressive preview
@@ -142,6 +164,45 @@ export const App: React.FC = () => {
           api.listenEvent<{ message: string }>("worker_error", (e) => {
             useBoothStore.getState().setError(e.message);
           }),
+          api.onDragDrop(async (ev) => {
+            if (ev.type === "enter" || ev.type === "over") {
+              setDragHovering(true);
+            } else if (ev.type === "leave") {
+              setDragHovering(false);
+            } else if (ev.type === "drop") {
+              setDragHovering(false);
+              const first = ev.paths[0];
+              if (!first) return;
+              const lower = first.toLowerCase();
+              if (lower.endsWith(".io") || lower.endsWith(".ldr") || lower.endsWith(".mpd")) {
+                await loadModelFromPath(first, false);
+              } else if (lower.endsWith(".hdr") || lower.endsWith(".exr")) {
+                useBoothStore.getState().setStage((prev) => ({
+                  ...prev,
+                  lighting: { ...prev.lighting, preset_id: "custom", hdri_path: first },
+                }));
+                triggerPreview(false);
+              } else if (lower.endsWith(".zip")) {
+                try {
+                  await api.importCustomPackZip(first);
+                  const refreshed = await api.getBootstrapState();
+                  useBoothStore.getState().setBootstrap(refreshed);
+                  const openModel = useBoothStore.getState().model;
+                  if (openModel) {
+                    await loadModelFromPath(openModel.sourcePath, true);
+                  }
+                } catch (err) {
+                  useBoothStore.getState().setError(`Failed to import pack: ${String(err)}`);
+                }
+              } else {
+                useBoothStore
+                  .getState()
+                  .setError(
+                    "Unsupported dropped file. Drop a .io/.ldr/.mpd model, .hdr/.exr environment, or .zip Custom Part Pack."
+                  );
+              }
+            }
+          }),
         ]);
       } catch (err) {
         useBoothStore.getState().setError(`Initialization error: ${String(err)}`);
@@ -151,7 +212,7 @@ export const App: React.FC = () => {
     return () => {
       unlisteners.forEach((fn) => fn());
     };
-  }, []);
+  }, [loadModelFromPath, triggerPreview]);
 
   const handleOpenModelPicker = async () => {
     const picked = await api.pickModelFile();
@@ -374,6 +435,19 @@ export const App: React.FC = () => {
         onDownloadBlender={handleDownloadBlender}
         onDownloadLdraw={handleDownloadLdraw}
       />
+
+      {dragHovering && (
+        <div className="drop-overlay">
+          <div className="drop-overlay-card">
+            <Upload size={34} color="#f59e0b" />
+            <strong style={{ fontSize: 16 }}>Drop to Load into Studio Booth</strong>
+            <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+              <code>.io</code> / <code>.ldr</code> / <code>.mpd</code> Model · <code>.hdr</code> /{" "}
+              <code>.exr</code> Lighting · <code>.zip</code> Custom Part Pack
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

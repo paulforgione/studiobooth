@@ -80,6 +80,7 @@ export interface BoothStore {
 
   previewFrame: PreviewFrameEvent | null;
   fallbackThumbnailUrl: string | null;
+  wireframeSegments: Float32Array | null;
   progress: WorkerProgressEvent | null;
   downloadStatus: { target: string; phase: string; percent: number | null } | null;
   errorMessage: string | null;
@@ -111,6 +112,7 @@ export interface BoothStore {
   setLoadingModel: (loading: boolean) => void;
   setModelExternallyModified: (changed: boolean) => void;
   setPreviewFrame: (frame: PreviewFrameEvent) => void;
+  setWireframeSegments: (segments: Float32Array | null) => void;
   setProgress: (progress: WorkerProgressEvent | null) => void;
   setQueue: (queue: RenderQueueState) => void;
   setHistory: (history: RenderHistoryItem[]) => void;
@@ -194,6 +196,7 @@ export const useBoothStore = create<BoothStore>((set) => ({
 
   previewFrame: null,
   fallbackThumbnailUrl: null,
+  wireframeSegments: null,
   progress: null,
   downloadStatus: null,
   errorMessage: null,
@@ -259,7 +262,14 @@ export const useBoothStore = create<BoothStore>((set) => ({
 
   setLoadingModel: (loading) => set({ loadingModel: loading }),
   setModelExternallyModified: (changed) => set({ modelExternallyModified: changed }),
-  setPreviewFrame: (frame) => set({ previewFrame: frame }),
+  setPreviewFrame: (frame) =>
+    set((s) => ({
+      previewFrame: frame,
+      // Clear progress bar automatically once a settled preview finishes (unless queue is running)
+      progress:
+        frame.tier === "settled" && s.queue.active_job_id === null ? null : s.progress,
+    })),
+  setWireframeSegments: (wireframeSegments) => set({ wireframeSegments }),
   setProgress: (progress) => set({ progress }),
   setQueue: (queue) => set({ queue }),
   setHistory: (history) => set({ history }),

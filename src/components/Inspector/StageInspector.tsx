@@ -649,7 +649,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                       stage.output.width === r.w && stage.output.height === r.h ? "active" : ""
                     }
                     onClick={() =>
-                      setStage((prev) => ({
+                      updateAndPreview((prev) => ({
                         ...prev,
                         output: { ...prev.output, width: r.w, height: r.h },
                       }))

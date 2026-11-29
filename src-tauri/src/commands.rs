@@ -224,14 +224,27 @@ pub async fn open_model(
 
     let realism_parsed: RealismSettings =
         serde_json::from_value(realism.clone()).unwrap_or_default();
-    let sbscene_path = ldr_geometry::build_sbscene_with_ldr_tools(
+    let built_scene = ldr_geometry::build_sbscene_with_ldr_tools(
         &extracted,
         &settings,
         &discovered,
         &realism_parsed,
     )
-    .ok()
-    .map(|p| p.to_string_lossy().to_string());
+    .ok();
+
+    let sbscene_path = built_scene
+        .as_ref()
+        .map(|b| b.sbscene_path.to_string_lossy().to_string());
+
+    let wireframe_url = built_scene.as_ref().map(|b| {
+        let key = format!("wf_{}", Uuid::new_v4());
+        state
+            .preview_files
+            .lock()
+            .unwrap()
+            .insert(key.clone(), b.wireframe_path.clone());
+        format!("preview://localhost/{}", key)
+    });
 
     let rx = {
         let mut worker = state.worker.lock().unwrap();
@@ -254,6 +267,7 @@ pub async fn open_model(
     Ok(json!({
         "extracted": extracted,
         "thumbnail_url": thumb_url,
+        "wireframe_url": wireframe_url,
         "worker": worker_res,
     }))
 }
@@ -410,7 +424,7 @@ pub async fn start_queue(app: AppHandle, state: State<'_, AppState>) -> Result<(
             &next_job.stage.realism,
         )
         .ok()
-        .map(|p| p.to_string_lossy().to_string());
+        .map(|b| b.sbscene_path.to_string_lossy().to_string());
 
         let rx = {
             let mut worker = state.worker.lock().unwrap();

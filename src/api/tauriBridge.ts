@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 
@@ -25,6 +26,7 @@ export const api = {
         was_encrypted: boolean;
       };
       thumbnail_url: string | null;
+      wireframe_url: string | null;
       worker: {
         brick_count: number;
         unique_meshes: number;
@@ -116,4 +118,19 @@ export const api = {
   revealInFileManager: (path: string) => revealItemInDir(path),
   listenEvent: <T>(eventName: string, handler: (payload: T) => void): Promise<UnlistenFn> =>
     listen<T>(eventName, (ev) => handler(ev.payload)),
+  onDragDrop: (
+    handler: (event: { type: "enter" | "over" | "drop" | "leave"; paths: string[] }) => void
+  ): Promise<UnlistenFn> =>
+    getCurrentWindow().onDragDropEvent((ev) => {
+      const payload = ev.payload;
+      if (payload.type === "enter") {
+        handler({ type: "enter", paths: payload.paths });
+      } else if (payload.type === "over") {
+        handler({ type: "over", paths: [] });
+      } else if (payload.type === "drop") {
+        handler({ type: "drop", paths: payload.paths });
+      } else {
+        handler({ type: "leave", paths: [] });
+      }
+    }),
 };

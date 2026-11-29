@@ -273,14 +273,191 @@ fn find_missing_parts(ldr_path: &Path, resolved_keys: &HashSet<String>) -> Vec<S
     out
 }
 
+pub struct BuiltSbScene {
+    pub sbscene_path: PathBuf,
+    pub wireframe_path: PathBuf,
+    pub wireframe_segments: usize,
+}
+
+const MAX_WIREFRAME_SEGMENTS: usize = 36_000;
+
+/// Export grounded Blender-space 3D wireframe line segments (`[x1,y1,z1,x2,y2,z2]` f32 LE)
+/// for every piece using `ldr_tools`'s LDraw Type 2 crisp architectural edges (with polygon-edge fallback).
+fn write_wireframe_bin(
+    scene: &ldr_tools::LDrawSceneInstanced,
+    scale: f32,
+    out_path: &Path,
+) -> Result<usize, String> {
+    // 1. Compute exact grounded Blender world bounds (matching ldr_binary_loader.py)
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut min_z = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    let mut max_z = f32::NEG_INFINITY;
+
+    let mut total_edges: usize = 0;
+
+    for ((path_key, _color), mats) in &scene.geometry_world_transforms {
+        let Some(geom) = scene.geometry_cache.get(path_key) else {
+            continue;
+        };
+        if geom.vertices.is_empty() {
+            continue;
+        }
+        let mut lmin = [f32::INFINITY; 3];
+        let mut lmax = [f32::NEG_INFINITY; 3];
+        for v in &geom.vertices {
+            lmin[0] = lmin[0].min(v.x);
+            lmin[1] = lmin[1].min(v.y);
+            lmin[2] = lmin[2].min(v.z);
+            lmax[0] = lmax[0].max(v.x);
+            lmax[1] = lmax[1].max(v.y);
+            lmax[2] = lmax[2].max(v.z);
+        }
+        let corners = [
+            ldr_tools::glam::Vec3::new(lmin[0], lmin[1], lmin[2]),
+            ldr_tools::glam::Vec3::new(lmax[0], lmin[1], lmin[2]),
+            ldr_tools::glam::Vec3::new(lmin[0], lmax[1], lmin[2]),
+            ldr_tools::glam::Vec3::new(lmax[0], lmax[1], lmin[2]),
+            ldr_tools::glam::Vec3::new(lmin[0], lmin[1], lmax[2]),
+            ldr_tools::glam::Vec3::new(lmax[0], lmin[1], lmax[2]),
+            ldr_tools::glam::Vec3::new(lmin[0], lmax[1], lmax[2]),
+            ldr_tools::glam::Vec3::new(lmax[0], lmax[1], lmax[2]),
+        ];
+        for m in mats {
+            for c in &corners {
+                let wp = m.transform_point3(*c);
+                let bx = wp.x * scale;
+                let by = wp.z * scale;
+                let bz = -wp.y * scale;
+                min_x = min_x.min(bx);
+                min_y = min_y.min(by);
+                min_z = min_z.min(bz);
+                max_x = max_x.max(bx);
+                max_y = max_y.max(by);
+                max_z = max_z.max(bz);
+            }
+        }
+        let per_part_edges = if !geom.edge_line_indices.is_empty() {
+            geom.edge_line_indices.len()
+        } else {
+            // Fallback: 12 oriented bbox edges for parts without Type 2 edge lines
+            12
+        };
+        total_edges += per_part_edges * mats.len();
+    }
+
+    let (off_x, off_y, off_z) = if min_z.is_finite() {
+        (-(min_x + max_x) * 0.5, -(min_y + max_y) * 0.5, -min_z)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
+
+    let stride = if total_edges > MAX_WIREFRAME_SEGMENTS {
+        (total_edges + MAX_WIREFRAME_SEGMENTS - 1) / MAX_WIREFRAME_SEGMENTS
+    } else {
+        1
+    };
+
+    let mut f = BufWriter::with_capacity(256 * 1024, File::create(out_path).map_err(|e| e.to_string())?);
+    let mut written: usize = 0;
+    let mut edge_counter: usize = 0;
+
+    let bbox_edges: [(usize, usize); 12] = [
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    ];
+
+    for ((path_key, _color), mats) in &scene.geometry_world_transforms {
+        let Some(geom) = scene.geometry_cache.get(path_key) else {
+            continue;
+        };
+        if geom.vertices.is_empty() {
+            continue;
+        }
+        if !geom.edge_line_indices.is_empty() {
+            for m in mats {
+                for &[i0, i1] in &geom.edge_line_indices {
+                    let take = edge_counter % stride == 0;
+                    edge_counter += 1;
+                    if !take {
+                        continue;
+                    }
+                    let (Some(&v0), Some(&v1)) =
+                        (geom.vertices.get(i0 as usize), geom.vertices.get(i1 as usize))
+                    else {
+                        continue;
+                    };
+                    let p0 = m.transform_point3(v0);
+                    let p1 = m.transform_point3(v1);
+                    let seg = [
+                        p0.x * scale + off_x,
+                        p0.z * scale + off_y,
+                        -p0.y * scale + off_z,
+                        p1.x * scale + off_x,
+                        p1.z * scale + off_y,
+                        -p1.y * scale + off_z,
+                    ];
+                    for val in seg {
+                        f.write_all(&val.to_le_bytes()).map_err(|e| e.to_string())?;
+                    }
+                    written += 1;
+                }
+            }
+        } else {
+            // Oriented per-piece bounding box wireframe fallback
+            let mut lmin = [f32::INFINITY; 3];
+            let mut lmax = [f32::NEG_INFINITY; 3];
+            for v in &geom.vertices {
+                lmin[0] = lmin[0].min(v.x);
+                lmin[1] = lmin[1].min(v.y);
+                lmin[2] = lmin[2].min(v.z);
+                lmax[0] = lmax[0].max(v.x);
+                lmax[1] = lmax[1].max(v.y);
+                lmax[2] = lmax[2].max(v.z);
+            }
+            let corners = [
+                ldr_tools::glam::Vec3::new(lmin[0], lmin[1], lmin[2]),
+                ldr_tools::glam::Vec3::new(lmax[0], lmin[1], lmin[2]),
+                ldr_tools::glam::Vec3::new(lmax[0], lmax[1], lmin[2]),
+                ldr_tools::glam::Vec3::new(lmin[0], lmax[1], lmin[2]),
+                ldr_tools::glam::Vec3::new(lmin[0], lmin[1], lmax[2]),
+                ldr_tools::glam::Vec3::new(lmax[0], lmin[1], lmax[2]),
+                ldr_tools::glam::Vec3::new(lmax[0], lmax[1], lmax[2]),
+                ldr_tools::glam::Vec3::new(lmin[0], lmax[1], lmax[2]),
+            ];
+            for m in mats {
+                let w: Vec<[f32; 3]> = corners
+                    .iter()
+                    .map(|c| {
+                        let p = m.transform_point3(*c);
+                        [p.x * scale + off_x, p.z * scale + off_y, -p.y * scale + off_z]
+                    })
+                    .collect();
+                for (a, b) in bbox_edges {
+                    for val in [w[a][0], w[a][1], w[a][2], w[b][0], w[b][1], w[b][2]] {
+                        f.write_all(&val.to_le_bytes()).map_err(|e| e.to_string())?;
+                    }
+                    written += 1;
+                }
+            }
+        }
+    }
+
+    f.flush().map_err(|e| e.to_string())?;
+    Ok(written)
+}
+
 /// Parse & weld an LDraw/Studio model in parallel using `ldr_tools` (Rust) and write a
-/// zero-copy `.sbscene.json` + `.sbscene.bin` bundle for the headless Blender worker.
+/// zero-copy `.sbscene.json` + `.sbscene.bin` + `.wireframe.bin` bundle for the worker & UI.
 pub fn build_sbscene_with_ldr_tools(
     extracted: &ExtractedModel,
     settings: &AppSettings,
     discovered: &DiscoveredStudioPaths,
     realism: &RealismSettings,
-) -> Result<PathBuf, String> {
+) -> Result<BuiltSbScene, String> {
     let (primary_ldraw, additional_paths) = build_ldr_search_paths(extracted, settings, discovered);
     if primary_ldraw.is_empty() && additional_paths.is_empty() {
         return Err("No LDraw or BrickLink Studio Part Library directory is configured".into());
@@ -419,7 +596,7 @@ pub fn build_sbscene_with_ldr_tools(
 
     let header = SbSceneHeader {
         format_version: 1,
-        main_model_name: scene.main_model_name,
+        main_model_name: scene.main_model_name.clone(),
         scene_scale: 0.0004, // 1 LDU = 0.4 mm = 0.0004 m
         bin_path: bin_path.to_string_lossy().to_string(),
         geometries,
@@ -429,7 +606,15 @@ pub fn build_sbscene_with_ldr_tools(
 
     let json = serde_json::to_string(&header).map_err(|e| e.to_string())?;
     fs::write(&json_path, json).map_err(|e| e.to_string())?;
-    Ok(json_path)
+
+    let wireframe_path = out_dir.join(format!("scene_{}.wireframe.bin", &stamp[..8]));
+    let wireframe_segments = write_wireframe_bin(&scene, 0.0004, &wireframe_path)?;
+
+    Ok(BuiltSbScene {
+        sbscene_path: json_path,
+        wireframe_path,
+        wireframe_segments,
+    })
 }
 
 #[cfg(test)]
@@ -459,7 +644,7 @@ mod tests {
         }
         let discovered = discover_studio_paths(&settings);
         let extracted = prepare_model(banana).expect("extract Banana.io");
-        let sbscene = build_sbscene_with_ldr_tools(
+        let built = build_sbscene_with_ldr_tools(
             &extracted,
             &settings,
             &discovered,
@@ -467,8 +652,10 @@ mod tests {
         )
         .expect("ldr_tools should build Banana.io sbscene");
 
-        assert!(sbscene.is_file());
-        let text = fs::read_to_string(&sbscene).unwrap();
+        assert!(built.sbscene_path.is_file());
+        assert!(built.wireframe_path.is_file());
+        assert!(built.wireframe_segments > 500, "Expected rich per-piece wireframe segments");
+        let text = fs::read_to_string(&built.sbscene_path).unwrap();
         let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
         let geo_count = parsed["geometries"].as_array().unwrap().len();
         let grp_count = parsed["instance_groups"].as_array().unwrap().len();
@@ -492,7 +679,7 @@ mod tests {
                 continue;
             }
             let extracted = prepare_model(sample).expect("extract sample");
-            let sbscene = build_sbscene_with_ldr_tools(
+            let built = build_sbscene_with_ldr_tools(
                 &extracted,
                 &settings,
                 &discovered,
@@ -500,7 +687,7 @@ mod tests {
             )
             .expect("ldr_tools should build sample sbscene");
             let parsed: serde_json::Value =
-                serde_json::from_str(&fs::read_to_string(&sbscene).unwrap()).unwrap();
+                serde_json::from_str(&fs::read_to_string(&built.sbscene_path).unwrap()).unwrap();
             assert!(
                 !parsed["geometries"].as_array().unwrap().is_empty(),
                 "Expected non-empty geometry for {}",

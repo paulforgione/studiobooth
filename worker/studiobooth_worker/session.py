@@ -425,6 +425,7 @@ class WorkerSession:
                     emit_event("progress", {"phase": "Building Brick Geometry...", "percent": 20}, req_id=req_id)
                     result = self.load_model(params)
                     emit_event("model_loaded", result, req_id=req_id)
+                    emit_event("progress", {"phase": "Complete", "percent": 100}, req_id=req_id)
 
                 elif action == "raycast_focus":
                     res = raycast_focus_from_uv(
@@ -460,6 +461,7 @@ class WorkerSession:
                             tier="drag",
                         )
                         emit_event("preview_frame", frame, req_id=req_id)
+                        emit_event("progress", {"phase": "Complete", "percent": 100}, req_id=req_id)
                     else:
                         # Progressive refinement ladder with preemption between tiers
                         ladder = (
@@ -472,6 +474,7 @@ class WorkerSession:
                                 break
                             frame = self._render_preview_pass(lw, lh, spp, denoise, bounces, tier)
                             emit_event("preview_frame", frame, req_id=req_id)
+                        emit_event("progress", {"phase": "Complete", "percent": 100}, req_id=req_id)
 
                 elif action == "render_final":
                     reader.clear_cancel()

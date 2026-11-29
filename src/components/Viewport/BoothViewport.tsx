@@ -18,19 +18,39 @@ interface BoothViewportProps {
   onPauseQueueToStage: () => void;
 }
 
-/** Project a 3D point in Blender Z-up space onto 2D viewport canvas coordinates using spherical camera. */
-function projectPoint(
-  pt: [number, number, number],
+interface CameraBasis {
+  cx: number;
+  cy: number;
+  cz: number;
+  fx: number;
+  fy: number;
+  fz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  ux: number;
+  uy: number;
+  uz: number;
+  focalPx: number;
+  orthoPxPerMeter: number;
+  orthographic: boolean;
+  halfW: number;
+  halfH: number;
+}
+
+/** Build exact Blender-matching camera projection basis (`sensor_fit = AUTO`, 36mm sensor). */
+function buildCameraBasis(
   cam: {
     target: [number, number, number];
     distance: number;
     azimuth_deg: number;
     elevation_deg: number;
     focal_length_mm: number;
+    orthographic: boolean;
   },
   w: number,
   h: number
-): [number, number] | null {
+): CameraBasis {
   const az = (cam.azimuth_deg * Math.PI) / 180;
   const el = (cam.elevation_deg * Math.PI) / 180;
   const cx = cam.target[0] + cam.distance * Math.cos(el) * Math.cos(az);
@@ -49,8 +69,8 @@ function projectPoint(
   // Right = normalize(forward x worldUp(0,0,1))
   let rx = fy;
   let ry = -fx;
-  let rz = 0;
-  const rl = Math.hypot(rx, ry, rz) || 1;
+  const rz = 0;
+  const rl = Math.hypot(rx, ry) || 1;
   rx /= rl;
   ry /= rl;
 
@@ -59,22 +79,55 @@ function projectPoint(
   const uy = rz * fx - rx * fz;
   const uz = rx * fy - ry * fx;
 
-  const dx = pt[0] - cx;
-  const dy = pt[1] - cy;
-  const dz = pt[2] - cz;
+  const maxDim = Math.max(w, h);
+  const focalPx = (cam.focal_length_mm / 36.0) * maxDim;
+  const orthoScale = Math.max(0.02, cam.distance * (36.0 / cam.focal_length_mm) * 0.85);
+  const orthoPxPerMeter = maxDim / orthoScale;
 
-  const zDepth = dx * fx + dy * fy + dz * fz;
-  if (zDepth <= 0.005) return null;
+  return {
+    cx,
+    cy,
+    cz,
+    fx,
+    fy,
+    fz,
+    rx,
+    ry,
+    rz,
+    ux,
+    uy,
+    uz,
+    focalPx,
+    orthoPxPerMeter,
+    orthographic: cam.orthographic,
+    halfW: w * 0.5,
+    halfH: h * 0.5,
+  };
+}
 
-  const xCam = dx * rx + dy * ry + dz * rz;
-  const yCam = dx * ux + dy * uy + dz * uz;
-
-  const sensorW = 36.0;
-  const aspect = w / Math.max(1, h);
-  const focalPx = (cam.focal_length_mm / sensorW) * (aspect >= 1 ? w : h * aspect);
-  const sx = w * 0.5 + (xCam / zDepth) * focalPx;
-  const sy = h * 0.5 - (yCam / zDepth) * focalPx;
-  return [sx, sy];
+function projectFast(
+  x: number,
+  y: number,
+  z: number,
+  b: CameraBasis,
+  out: [number, number]
+): boolean {
+  const dx = x - b.cx;
+  const dy = y - b.cy;
+  const dz = z - b.cz;
+  const zDepth = dx * b.fx + dy * b.fy + dz * b.fz;
+  if (!b.orthographic && zDepth <= 0.004) return false;
+  const xCam = dx * b.rx + dy * b.ry;
+  const yCam = dx * b.ux + dy * b.uy + dz * b.uz;
+  if (b.orthographic) {
+    out[0] = b.halfW + xCam * b.orthoPxPerMeter;
+    out[1] = b.halfH - yCam * b.orthoPxPerMeter;
+  } else {
+    const invZ = b.focalPx / zDepth;
+    out[0] = b.halfW + xCam * invZ;
+    out[1] = b.halfH - yCam * invZ;
+  }
+  return true;
 }
 
 export const BoothViewport: React.FC<BoothViewportProps> = ({
@@ -90,6 +143,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const setStage = useBoothStore((s) => s.setStage);
   const previewFrame = useBoothStore((s) => s.previewFrame);
   const fallbackThumb = useBoothStore((s) => s.fallbackThumbnailUrl);
+  const wireframeSegments = useBoothStore((s) => s.wireframeSegments);
   const progress = useBoothStore((s) => s.progress);
   const queue = useBoothStore((s) => s.queue);
   const history = useBoothStore((s) => s.history);
@@ -102,7 +156,10 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const setDofPickMode = useBoothStore((s) => s.setDofPickMode);
   const dofReticle = useBoothStore((s) => s.dofReticle);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 960, height: 540 });
+
   const dragStateRef = useRef<{
     active: boolean;
     mode: "orbit" | "pan";
@@ -115,73 +172,131 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const draggingWipeRef = useRef(false);
   const lastInteractiveEmitRef = useRef(0);
   const settleTimerRef = useRef<number | null>(null);
+  const wheelEndTimerRef = useRef<number | null>(null);
 
   const isQueueRendering = queue.active_job_id !== null;
 
-  // Draw lightweight 60fps 3D bounding-box + orbit pivot overlay while dragging
+  // Measure viewport container so the frame rectangle ALWAYS matches the exact output aspect ratio
+  // (preventing any zoom jump between low-res drag frames, refine frames, and settled renders!)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setStageSize({ width: r.width, height: r.height });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const outputAspect = Math.max(0.2, stage.output.width / Math.max(1, stage.output.height));
+  const availW = Math.max(160, stageSize.width - 40);
+  const availH = Math.max(120, stageSize.height - 40);
+  let frameW = availW;
+  let frameH = frameW / outputAspect;
+  if (frameH > availH) {
+    frameH = availH;
+    frameW = frameH * outputAspect;
+  }
+
+  // Draw crisp 60fps per-piece 3D brick wireframe geometry (from ldr_tools Type 2 edges) while dragging
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(frameW));
+    const h = Math.max(1, Math.floor(frameH));
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.clearRect(0, 0, w, h);
 
     if (!model || !isDragging) return;
 
-    const [x0, y0, z0] = model.bboxMin;
-    const [x1, y1, z1] = model.bboxMax;
-    const corners: [number, number, number][] = [
-      [x0, y0, z0],
-      [x1, y0, z0],
-      [x1, y1, z0],
-      [x0, y1, z0],
-      [x0, y0, z1],
-      [x1, y0, z1],
-      [x1, y1, z1],
-      [x0, y1, z1],
-    ];
-    const edges: [number, number][] = [
-      [0, 1], [1, 2], [2, 3], [3, 0],
-      [4, 5], [5, 6], [6, 7], [7, 4],
-      [0, 4], [1, 5], [2, 6], [3, 7],
-    ];
+    const basis = buildCameraBasis(stage.camera, w, h);
+    const p0: [number, number] = [0, 0];
+    const p1: [number, number] = [0, 0];
 
-    const projected = corners.map((c) => projectPoint(c, stage.camera, rect.width, rect.height));
-    ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    for (const [a, b] of edges) {
-      const pa = projected[a];
-      const pb = projected[b];
-      if (pa && pb) {
-        ctx.moveTo(pa[0], pa[1]);
-        ctx.lineTo(pb[0], pb[1]);
-      }
-    }
-    ctx.stroke();
-
-    // Draw orbit pivot crosshair
-    const pivot = projectPoint(stage.camera.target, stage.camera, rect.width, rect.height);
-    if (pivot) {
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+    if (wireframeSegments && wireframeSegments.length >= 6) {
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.82)";
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.arc(pivot[0], pivot[1], 5, 0, Math.PI * 2);
-      ctx.moveTo(pivot[0] - 9, pivot[1]);
-      ctx.lineTo(pivot[0] + 9, pivot[1]);
-      ctx.moveTo(pivot[0], pivot[1] - 9);
-      ctx.lineTo(pivot[0], pivot[1] + 9);
+      const len = wireframeSegments.length;
+      for (let i = 0; i < len; i += 6) {
+        if (
+          projectFast(
+            wireframeSegments[i],
+            wireframeSegments[i + 1],
+            wireframeSegments[i + 2],
+            basis,
+            p0
+          ) &&
+          projectFast(
+            wireframeSegments[i + 3],
+            wireframeSegments[i + 4],
+            wireframeSegments[i + 5],
+            basis,
+            p1
+          )
+        ) {
+          ctx.moveTo(p0[0], p0[1]);
+          ctx.lineTo(p1[0], p1[1]);
+        }
+      }
+      ctx.stroke();
+    } else {
+      // Fallback if wireframe buffer is still loading
+      const [x0, y0, z0] = model.bboxMin;
+      const [x1, y1, z1] = model.bboxMax;
+      const corners: [number, number, number][] = [
+        [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+        [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+      ];
+      const edges: [number, number][] = [
+        [0, 1], [1, 2], [2, 3], [3, 0],
+        [4, 5], [5, 6], [6, 7], [7, 4],
+        [0, 4], [1, 5], [2, 6], [3, 7],
+      ];
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (const [a, b] of edges) {
+        if (
+          projectFast(corners[a][0], corners[a][1], corners[a][2], basis, p0) &&
+          projectFast(corners[b][0], corners[b][1], corners[b][2], basis, p1)
+        ) {
+          ctx.moveTo(p0[0], p0[1]);
+          ctx.lineTo(p1[0], p1[1]);
+        }
+      }
       ctx.stroke();
     }
-  }, [isDragging, model, stage.camera]);
+
+    // Subtle orbit pivot reticle
+    if (projectFast(stage.camera.target[0], stage.camera.target[1], stage.camera.target[2], basis, p0)) {
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(p0[0], p0[1], 4.5, 0, Math.PI * 2);
+      ctx.moveTo(p0[0] - 8, p0[1]);
+      ctx.lineTo(p0[0] + 8, p0[1]);
+      ctx.moveTo(p0[0], p0[1] - 8);
+      ctx.lineTo(p0[0], p0[1] + 8);
+      ctx.stroke();
+    }
+  }, [isDragging, model, stage.camera, wireframeSegments, frameW, frameH]);
 
   const scheduleInteractivePreview = () => {
     const now = performance.now();
-    if (now - lastInteractiveEmitRef.current > 95) {
+    if (now - lastInteractiveEmitRef.current > 110) {
       lastInteractiveEmitRef.current = now;
       onCameraChange(true);
     }
@@ -237,7 +352,6 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           },
         };
       }
-      // Pan along camera right/up vectors
       const panScale = prev.camera.distance * 0.0018;
       const az = (prev.camera.azimuth_deg * Math.PI) / 180;
       const rightX = -Math.sin(az);
@@ -272,6 +386,10 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     if (!model || isQueueRendering) return;
     e.preventDefault();
+    setIsDragging(true);
+    if (wheelEndTimerRef.current) window.clearTimeout(wheelEndTimerRef.current);
+    wheelEndTimerRef.current = window.setTimeout(() => setIsDragging(false), 180);
+
     const factor = e.deltaY > 0 ? 1.08 : 0.92;
     setStage((prev) => ({
       ...prev,
@@ -306,6 +424,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     if (itemA && itemB) {
       return (
         <div
+          ref={stageRef}
           className="viewport-stage"
           onPointerMove={(e) => {
             if (!draggingWipeRef.current) return;
@@ -360,7 +479,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     const item = history.find((h) => h.id === selectedHistoryId);
     if (item) {
       return (
-        <div className="viewport-stage">
+        <div ref={stageRef} className="viewport-stage">
           <div className="viewport-hud-top">
             <div className="hud-pill">
               <Layers size={13} />
@@ -373,20 +492,26 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
               Back to Live Stage
             </button>
           </div>
-          <img
-            className={`viewport-image ${stage.background.mode === "transparent" ? "viewport-checker" : ""}`}
-            src={item.preview_image_path}
-            alt={item.model_name}
-          />
+          <div className="viewport-frame-wrap" style={{ width: frameW, height: frameH }}>
+            <img
+              className={`viewport-image ${
+                stage.background.mode === "transparent" ? "viewport-checker" : ""
+              }`}
+              src={item.preview_image_path}
+              alt={item.model_name}
+            />
+          </div>
         </div>
       );
     }
   }
 
   const displaySrc = previewFrame?.preview_url || fallbackThumb;
+  const showProgressBar =
+    isQueueRendering || loadingModel || (progress !== null && progress.percent < 100);
 
   return (
-    <div className="viewport-stage">
+    <div ref={stageRef} className="viewport-stage">
       {model && (
         <div className="viewport-hud-top">
           <div className="hud-pill">
@@ -428,11 +553,11 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
       {!model && !loadingModel ? (
         <div className="empty-dropzone">
           <FolderOpen size={34} color="#f59e0b" />
-          <h2>Open a BrickLink Studio Model</h2>
+          <h2>Open or Drop a BrickLink Studio Model</h2>
           <p>
-            Load a <code>.io</code>, <code>.ldr</code>, or <code>.mpd</code> model to stage it in
-            real-time GPU-accelerated Blender Cycles—supporting custom decals, flexed parts, and
-            Custom Part Packs.
+            Drag &amp; drop a <code>.io</code>, <code>.ldr</code>, <code>.mpd</code> model (or a{" "}
+            <code>.hdr</code>/<code>.exr</code> environment or <code>.zip</code> Custom Part Pack)
+            anywhere in this window.
           </p>
           <button className="btn btn-primary" onClick={onOpenModelPicker}>
             <FolderOpen size={14} />
@@ -440,12 +565,13 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           </button>
         </div>
       ) : (
-        <div className="viewport-frame-wrap" style={{ width: "92%", height: "88%" }}>
+        <div className="viewport-frame-wrap" style={{ width: frameW, height: frameH }}>
           {displaySrc && (
             <img
               className={`viewport-image ${
                 stage.background.mode === "transparent" ? "viewport-checker" : ""
               }`}
+              style={{ opacity: isDragging ? 0.45 : 1, transition: "opacity 100ms ease" }}
               src={displaySrc}
               alt={model?.modelName || "Preview"}
               draggable={false}
@@ -471,7 +597,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         </div>
       )}
 
-      {(isQueueRendering || loadingModel || (progress && progress.percent < 100)) && (
+      {showProgressBar && (
         <div className="render-progress-bar">
           <div className="field-inline">
             <span style={{ fontWeight: 500 }}>
