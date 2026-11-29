@@ -11,11 +11,12 @@ use uuid::Uuid;
 use crate::blender_manager;
 use crate::domain::{
     AppSettings, BlenderInfo, CustomPartPack, DiscoveredStudioPaths, ExtractedModel,
-    LightingEnvironmentItem, RenderHistoryItem, RenderJob, RenderJobStatus, RenderQueueState,
-    Stage, StagePreset,
+    LightingEnvironmentItem, RealismSettings, RenderHistoryItem, RenderJob, RenderJobStatus,
+    RenderQueueState, Stage, StagePreset,
 };
 use crate::file_watcher::ModelFileWatcher;
 use crate::io_archive;
+use crate::ldr_geometry;
 use crate::part_library;
 use crate::queue_store;
 use crate::worker_bridge::{GpuSlotOwner, WorkerBridge};
@@ -218,7 +219,19 @@ pub async fn open_model(
     state.watcher.lock().unwrap().watch(app.clone(), src_path);
 
     let settings = state.settings.lock().unwrap().clone();
+    let discovered = state.discovered.lock().unwrap().clone();
     let lib_payload = state.library_payload();
+
+    let realism_parsed: RealismSettings =
+        serde_json::from_value(realism.clone()).unwrap_or_default();
+    let sbscene_path = ldr_geometry::build_sbscene_with_ldr_tools(
+        &extracted,
+        &settings,
+        &discovered,
+        &realism_parsed,
+    )
+    .ok()
+    .map(|p| p.to_string_lossy().to_string());
 
     let rx = {
         let mut worker = state.worker.lock().unwrap();
@@ -227,6 +240,7 @@ pub async fn open_model(
             "load_model",
             json!({
                 "model_path": extracted.ldr_entry_path,
+                "sbscene_path": sbscene_path,
                 "library": lib_payload,
                 "realism": realism,
                 "compute_backend": settings.compute_backend,
@@ -387,7 +401,16 @@ pub async fn start_queue(app: AppHandle, state: State<'_, AppState>) -> Result<(
         let extracted = io_archive::prepare_model(Path::new(&next_job.model_path))
             .map_err(|e| e.to_string())?;
         let settings = state.settings.lock().unwrap().clone();
+        let discovered = state.discovered.lock().unwrap().clone();
         let lib_payload = state.library_payload();
+        let sbscene_path = ldr_geometry::build_sbscene_with_ldr_tools(
+            &extracted,
+            &settings,
+            &discovered,
+            &next_job.stage.realism,
+        )
+        .ok()
+        .map(|p| p.to_string_lossy().to_string());
 
         let rx = {
             let mut worker = state.worker.lock().unwrap();
@@ -397,6 +420,7 @@ pub async fn start_queue(app: AppHandle, state: State<'_, AppState>) -> Result<(
                 "render_final",
                 json!({
                     "model_path": extracted.ldr_entry_path,
+                    "sbscene_path": sbscene_path,
                     "library": lib_payload,
                     "stage": next_job.stage,
                     "output_path": next_job.output_path,

@@ -16,6 +16,7 @@ from typing import Any
 from .colors import ColorRegistry
 from .compositor import configure_output_and_compositor, finalize_split_png_layers
 from .devices import configure_cycles_compute, probe_compute_devices
+from .ldr_binary_loader import load_sbscene_into_blender
 from .ldraw_index import PartLibraryIndex
 from .ldraw_parser import LDrawModelLoader, build_blender_scene_from_parsed
 from .lighting import apply_lighting
@@ -134,20 +135,32 @@ class WorkerSession:
             ),
         )
 
-        tex_cache = self.preview_dir / "pe_tex_cache"
-        loader = LDrawModelLoader(
-            part_index=self.part_index,
-            tex_cache_dir=tex_cache,
-            stud_logos=stud_logos,
-        )
-        parsed = loader.parse(model_path)
-        stats = build_blender_scene_from_parsed(
-            self.bpy,
-            parsed,
-            self.color_registry,
-            self.shader_factory,
-            seam_gap_mode=seam_mode,
-        )
+        sbscene_path = params.get("sbscene_path")
+        if sbscene_path and Path(str(sbscene_path)).is_file():
+            stats = load_sbscene_into_blender(
+                self.bpy,
+                sbscene_path,
+                self.color_registry,
+                self.shader_factory,
+            )
+            color_space = "ldraw"
+        else:
+            tex_cache = self.preview_dir / "pe_tex_cache"
+            loader = LDrawModelLoader(
+                part_index=self.part_index,
+                tex_cache_dir=tex_cache,
+                stud_logos=stud_logos,
+            )
+            parsed = loader.parse(model_path)
+            stats = build_blender_scene_from_parsed(
+                self.bpy,
+                parsed,
+                self.color_registry,
+                self.shader_factory,
+                seam_gap_mode=seam_mode,
+            )
+            stats["geometry_engine"] = "python_fallback"
+            color_space = parsed.color_space
 
         self.bbox_min = stats["bbox_min"]
         self.bbox_max = stats["bbox_max"]
@@ -159,7 +172,7 @@ class WorkerSession:
         auto_cam = compute_auto_fit_camera(self.bbox_min, self.bbox_max)
         return {
             **stats,
-            "color_space": parsed.color_space,
+            "color_space": color_space,
             "auto_camera": auto_cam,
             "compute": self.active_compute,
         }
@@ -288,7 +301,9 @@ class WorkerSession:
         stage_cfg = params.get("stage") or self.current_stage
         output_path = str(params["output_path"])
 
-        if params.get("model_path") and params["model_path"] != self.loaded_model_path:
+        if params.get("model_path") and (
+            params["model_path"] != self.loaded_model_path or params.get("sbscene_path")
+        ):
             emit_event(
                 "progress",
                 {"phase": "Building Brick Geometry...", "percent": 10},
@@ -297,6 +312,7 @@ class WorkerSession:
             self.load_model(
                 {
                     "model_path": params["model_path"],
+                    "sbscene_path": params.get("sbscene_path"),
                     "library": params.get("library"),
                     "realism": stage_cfg.get("realism"),
                     "compute_backend": params.get("compute_backend", "AUTO"),

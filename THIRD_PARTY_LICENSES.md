@@ -10,6 +10,7 @@ Studio Booth is licensed under the **GNU General Public License v3.0 (GPLv3)** (
 
 ## Core Open-Source Libraries
 
+- **`ldr_tools`** (`ScanMountGoat/ldr_tools_blender`, Rust LDraw geometry, vertex welding, edge splitting, slope detection & `PE_TEX_INFO` library) — MIT
 - **Tauri v2** (`tauri`, `tauri-plugin-dialog`, `tauri-plugin-opener`) — MIT / Apache-2.0
 - **Rust Ecosystem** (`serde`, `tokio`, `zip`, `quick-xml`, `walkdir`, `notify`, `reqwest`, `sha2`, `directories`, `chrono`, `uuid`, `thiserror`) — MIT / Apache-2.0
 - **Frontend Ecosystem** (`react`, `react-dom`, `zustand`, `lucide-react`, `vite`, `vitest`) — MIT / ISC

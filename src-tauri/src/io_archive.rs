@@ -91,7 +91,14 @@ pub fn prepare_model(source_path: &Path) -> Result<ExtractedModel, ArchiveError>
         }
     }
 
-    // Prefer model2.ldr (full inline custom/flex parts + PE_TEX decals), falling back cleanly.
+    // Extract any inline `.dat` parts (flexed tubes/hoses, inline decals) from model2.ldr
+    // into EmbeddedParts/ so `ldr_tools` resolves them automatically alongside `model.ldr`.
+    let model2_path = temp_dir.join("model2.ldr");
+    if model2_path.is_file() {
+        let _ = extract_inline_dat_parts_from_model2(&model2_path, &temp_dir.join("EmbeddedParts"));
+    }
+
+    // Prefer `model.ldr` (standard LDraw color codes consumed by `ldr_tools`), falling back cleanly.
     let ldr_entry = pick_primary_ldr(&temp_dir).ok_or(ArchiveError::MissingLdrEntry)?;
 
     let thumb = temp_dir.join("thumbnail.png");
@@ -149,13 +156,82 @@ fn extract_entry_safe<R: io::Read>(
 }
 
 fn pick_primary_ldr(dir: &Path) -> Option<PathBuf> {
-    for candidate in ["model2.ldr", "modelv2.ldr", "model.ldr", "modelv1.ldr"] {
+    for candidate in ["model.ldr", "model2.ldr", "modelv1.ldr", "modelv2.ldr"] {
         let p = dir.join(candidate);
         if p.is_file() {
             return Some(p);
         }
     }
     None
+}
+
+/// Extract inline `0 FILE *.dat` blocks (e.g. flexed hoses/tubes or embedded custom parts)
+/// from `model2.ldr` into `dest_dir`, normalizing Studio `-1` main-color tokens to LDraw `16`.
+fn extract_inline_dat_parts_from_model2(model2_path: &Path, dest_dir: &Path) -> io::Result<()> {
+    let text = fs::read_to_string(model2_path)?;
+    let mut current_name: Option<String> = None;
+    let mut buf: Vec<String> = Vec::new();
+    let mut created_dir = false;
+
+    let flush_part = |name: &str, lines: &[String], created: &mut bool| -> io::Result<()> {
+        let clean_name = name.replace('\\', "/");
+        let file_only = Path::new(&clean_name)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if file_only.is_empty() || !file_only.to_lowercase().ends_with(".dat") {
+            return Ok(());
+        }
+        if !*created {
+            fs::create_dir_all(dest_dir)?;
+            *created = true;
+        }
+        let out_path = dest_dir.join(file_only);
+        if !out_path.exists() {
+            fs::write(out_path, lines.join("\n"))?;
+        }
+        Ok(())
+    };
+
+    for raw in text.lines() {
+        let line = raw.trim_start_matches('\u{feff}').trim_end_matches('\r');
+        let trimmed = line.trim();
+        let upper = trimmed.to_uppercase();
+        if upper.starts_with("0 FILE ") {
+            if let Some(ref prev) = current_name {
+                flush_part(prev, &buf, &mut created_dir)?;
+            }
+            let sec = trimmed[7..].trim().to_string();
+            current_name = if sec.to_lowercase().ends_with(".dat") {
+                Some(sec)
+            } else {
+                None
+            };
+            buf.clear();
+        } else if upper == "0 NOFILE" {
+            if let Some(ref prev) = current_name {
+                flush_part(prev, &buf, &mut created_dir)?;
+            }
+            current_name = None;
+            buf.clear();
+        } else if current_name.is_some() {
+            // Normalize Studio `-1` main-color sentinel to standard LDraw `16`
+            let normalized = if let Some(rest) = trimmed.strip_prefix("1 -1 ") {
+                format!("1 16 {rest}")
+            } else if let Some(rest) = trimmed.strip_prefix("3 -1 ") {
+                format!("3 16 {rest}")
+            } else if let Some(rest) = trimmed.strip_prefix("4 -1 ") {
+                format!("4 16 {rest}")
+            } else {
+                line.to_string()
+            };
+            buf.push(normalized);
+        }
+    }
+    if let Some(ref prev) = current_name {
+        flush_part(prev, &buf, &mut created_dir)?;
+    }
+    Ok(())
 }
 
 /// Parse `<Cameras><Camera .../></Cameras>` from BrickLink Studio's `model.lxfml`.
@@ -243,7 +319,7 @@ mod tests {
         }
         let extracted = prepare_model(banana).expect("Banana.io should extract");
         assert!(!extracted.was_encrypted);
-        assert!(extracted.ldr_entry_path.ends_with("model2.ldr"));
+        assert!(extracted.ldr_entry_path.ends_with("model.ldr"));
         assert!(!extracted.cameras.is_empty(), "Banana.io should expose saved cameras");
         assert_eq!(extracted.cameras[0].transformation.len(), 12);
         if let Some(td) = extracted.temp_dir {

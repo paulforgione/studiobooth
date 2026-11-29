@@ -3,6 +3,7 @@ pub mod commands;
 pub mod domain;
 pub mod file_watcher;
 pub mod io_archive;
+pub mod ldr_geometry;
 pub mod part_library;
 pub mod queue_store;
 pub mod worker_bridge;

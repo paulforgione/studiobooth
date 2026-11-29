@@ -35,7 +35,7 @@ class LegoShaderFactory:
     def __init__(self, bpy_module: Any, realism: RealismSettings | None = None) -> None:
         self.bpy = bpy_module
         self.realism = realism or RealismSettings()
-        self._materials: dict[tuple[int, str, str | None], Any] = {}
+        self._materials: dict[tuple[int, str, str | None, bool], Any] = {}
         self._image_cache: dict[str, Any] = {}
 
     def _load_image(self, image_path: str) -> Any:
@@ -49,17 +49,19 @@ class LegoShaderFactory:
         self,
         brick_color: BrickColor,
         texture_path: str | None = None,
+        has_grainy_slopes: bool = False,
     ) -> Any:
-        key = (brick_color.code, brick_color.finish, texture_path)
+        key = (brick_color.code, brick_color.finish, texture_path, has_grainy_slopes)
         existing = self._materials.get(key)
         if existing is not None:
             return existing
 
         tex_tag = f"_tex_{Path(texture_path).stem[:10]}" if texture_path else ""
-        mat_name = f"SB_{brick_color.finish}_{brick_color.code}_{brick_color.name[:18]}{tex_tag}"
+        slope_tag = "_slope" if has_grainy_slopes else ""
+        mat_name = f"SB_{brick_color.finish}_{brick_color.code}_{brick_color.name[:16]}{slope_tag}{tex_tag}"
         mat = self.bpy.data.materials.new(name=mat_name)
         mat.use_nodes = True
-        self._build_node_tree(mat, brick_color, texture_path)
+        self._build_node_tree(mat, brick_color, texture_path, has_grainy_slopes)
         self._materials[key] = mat
         return mat
 
@@ -100,6 +102,7 @@ class LegoShaderFactory:
         mat: Any,
         bc: BrickColor,
         texture_path: str | None,
+        has_grainy_slopes: bool = False,
     ) -> None:
         nt = mat.node_tree
         nodes = nt.nodes
@@ -314,6 +317,80 @@ class LegoShaderFactory:
         links.new(scratch_ramp.outputs["Color"], bump.inputs["Height"])
         links.new(bevel.outputs["Normal"], bump.inputs["Normal"])
 
+        final_normal_sock = bump.outputs["Normal"]
+
+        # Authentic LEGO matte grainy texture on angled slope faces (powered by ldr_tools slope detection)
+        if has_grainy_slopes and finish == "SOLID":
+            slope_noise = nodes.new("ShaderNodeTexNoise")
+            slope_noise.location = (-100, -580)
+            slope_noise.inputs["Scale"].default_value = 2200.0
+            slope_noise.inputs["Detail"].default_value = 6.0
+            slope_noise.inputs["Roughness"].default_value = 0.75
+            links.new(tex_coord.outputs["Object"], slope_noise.inputs["Vector"])
+
+            # Detect angled faces (not horizontal top/bottom and not vertical sides) via ldr_normals
+            attr_norm = nodes.new("ShaderNodeAttribute")
+            attr_norm.attribute_name = "ldr_normals"
+            attr_norm.location = (-560, -640)
+
+            sep_xyz = nodes.new("ShaderNodeSeparateXYZ")
+            sep_xyz.location = (-360, -640)
+            links.new(attr_norm.outputs["Vector"], sep_xyz.inputs["Vector"])
+
+            abs_y = nodes.new("ShaderNodeMath")
+            abs_y.operation = "ABSOLUTE"
+            abs_y.location = (-180, -640)
+            links.new(sep_xyz.outputs["Y"], abs_y.inputs[0])
+
+            # Sloped faces in LDraw local space have 0.08 < |ny| < 0.96
+            gt_min = nodes.new("ShaderNodeMath")
+            gt_min.operation = "GREATER_THAN"
+            gt_min.location = (0, -620)
+            gt_min.inputs[1].default_value = 0.08
+            links.new(abs_y.outputs["Value"], gt_min.inputs[0])
+
+            lt_max = nodes.new("ShaderNodeMath")
+            lt_max.operation = "LESS_THAN"
+            lt_max.location = (0, -760)
+            lt_max.inputs[1].default_value = 0.96
+            links.new(abs_y.outputs["Value"], lt_max.inputs[0])
+
+            is_angled = nodes.new("ShaderNodeMath")
+            is_angled.operation = "MULTIPLY"
+            is_angled.location = (180, -680)
+            links.new(gt_min.outputs["Value"], is_angled.inputs[0])
+            links.new(lt_max.outputs["Value"], is_angled.inputs[1])
+
+            slope_strength = nodes.new("ShaderNodeMath")
+            slope_strength.operation = "MULTIPLY"
+            slope_strength.location = (330, -680)
+            slope_strength.inputs[1].default_value = 0.16
+            links.new(is_angled.outputs["Value"], slope_strength.inputs[0])
+
+            slope_bump = nodes.new("ShaderNodeBump")
+            slope_bump.location = (470, -520)
+            slope_bump.inputs["Distance"].default_value = 0.0004
+            links.new(slope_strength.outputs["Value"], slope_bump.inputs["Strength"])
+            links.new(slope_noise.outputs["Fac"], slope_bump.inputs["Height"])
+            links.new(final_normal_sock, slope_bump.inputs["Normal"])
+            final_normal_sock = slope_bump.outputs["Normal"]
+
+            # Slightly raise roughness on grainy slope faces
+            slope_r_mul = nodes.new("ShaderNodeMath")
+            slope_r_mul.operation = "MULTIPLY"
+            slope_r_mul.location = (300, -280)
+            slope_r_mul.inputs[1].default_value = 0.24
+            links.new(is_angled.outputs["Value"], slope_r_mul.inputs[0])
+
+            rough_slope = nodes.new("ShaderNodeMath")
+            rough_slope.operation = "ADD"
+            rough_slope.use_clamp = True
+            rough_slope.location = (430, -200)
+            links.new(rough_add.outputs["Value"], rough_slope.inputs[0])
+            links.new(slope_r_mul.outputs["Value"], rough_slope.inputs[1])
+            if rough_sock is not None:
+                links.new(rough_slope.outputs["Value"], rough_sock)
+
         norm_sock = get_bsdf_input(bsdf, "Normal")
         if norm_sock is not None:
-            links.new(bump.outputs["Normal"], norm_sock)
+            links.new(final_normal_sock, norm_sock)
