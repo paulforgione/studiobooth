@@ -207,16 +207,11 @@ fn handle_worker_event(
                 let key = format!("frame_{}", seq);
                 if let Ok(mut map) = frames.lock() {
                     map.insert(key.clone(), PathBuf::from(path));
-                    // Keep map bounded
-                    if map.len() > 24 {
-                        if let Some(oldest) = map.keys().next().cloned() {
-                            map.remove(&oldest);
-                        }
-                    }
+                    prune_old_preview_frames(&mut map, seq, 16);
                 }
                 let mut enriched = payload.clone();
                 if let Some(obj) = enriched.as_object_mut() {
-                    obj.insert("preview_url".into(), json!(format!("preview://localhost/{}", key)));
+                    obj.insert("preview_url".into(), json!(preview_protocol_url(&key)));
                 }
                 let _ = app.emit("preview_frame", enriched);
             }
@@ -252,6 +247,31 @@ fn handle_worker_event(
     }
 }
 
+pub fn preview_protocol_url(key: &str) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        format!("http://preview.localhost/{}", key)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        format!("preview://localhost/{}", key)
+    }
+}
+
+/// Evict only older `frame_<seq>` entries, never touching the active frame, wireframes (`wf_*`),
+/// thumbnails (`thumb_*`), or session render history (`hist_*`).
+fn prune_old_preview_frames(map: &mut HashMap<String, PathBuf>, latest_seq: u64, keep: u64) {
+    let min_keep = latest_seq.saturating_sub(keep);
+    map.retain(|k, _| {
+        if let Some(rest) = k.strip_prefix("frame_") {
+            if let Ok(s) = rest.parse::<u64>() {
+                return s >= min_keep;
+            }
+        }
+        true
+    });
+}
+
 /// Parse Blender Cycles stdout sample lines like:
 /// `Fra:1 Mem:90M | Time:00:05.1 | Remaining:00:12.4 | ... | Sample 32/128`
 fn parse_blender_sample_progress(line: &str) -> Option<Value> {
@@ -284,6 +304,22 @@ fn parse_blender_sample_progress(line: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prunes_only_old_preview_frames_and_preserves_wireframes_and_history() {
+        let mut map = HashMap::new();
+        map.insert("wf_abc".into(), PathBuf::from("/tmp/wf.bin"));
+        map.insert("hist_1".into(), PathBuf::from("/tmp/hist.png"));
+        for s in 1..=40u64 {
+            map.insert(format!("frame_{}", s), PathBuf::from(format!("/tmp/f_{}.jpg", s)));
+            prune_old_preview_frames(&mut map, s, 16);
+            assert!(map.contains_key(&format!("frame_{}", s)), "latest frame must never be evicted");
+            assert!(map.contains_key("wf_abc"), "wireframe must never be evicted");
+            assert!(map.contains_key("hist_1"), "history render must never be evicted");
+        }
+        assert!(!map.contains_key("frame_1"));
+        assert!(map.contains_key("frame_40"));
+    }
 
     #[test]
     fn parses_cycles_sample_stdout() {

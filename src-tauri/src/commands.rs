@@ -19,7 +19,7 @@ use crate::io_archive;
 use crate::ldr_geometry;
 use crate::part_library;
 use crate::queue_store;
-use crate::worker_bridge::{GpuSlotOwner, WorkerBridge};
+use crate::worker_bridge::{preview_protocol_url, GpuSlotOwner, WorkerBridge};
 
 pub struct AppState {
     pub settings: Mutex<AppSettings>,
@@ -207,7 +207,7 @@ pub async fn open_model(
             .lock()
             .unwrap()
             .insert(key.clone(), PathBuf::from(tp));
-        format!("preview://localhost/{}", key)
+        format!("{}", preview_protocol_url(&key))
     });
 
     // Clean up previous temp extraction dir & switch file watcher
@@ -243,7 +243,7 @@ pub async fn open_model(
             .lock()
             .unwrap()
             .insert(key.clone(), b.wireframe_path.clone());
-        format!("preview://localhost/{}", key)
+        format!("{}", preview_protocol_url(&key))
     });
 
     let rx = {

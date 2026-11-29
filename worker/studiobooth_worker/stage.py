@@ -179,6 +179,13 @@ def apply_camera(
         cam_data.dof.focus_distance = max(0.01, focus_dist)
         cam_data.dof.aperture_fstop = max(1.0, min(32.0, float(camera_cfg.get("aperture_fstop", 4.0))))
 
+    # Hide ground/backdrop from direct camera rays when orbiting beneath Z = 0 for underside shots
+    cam_above_ground = cam_obj.location.z >= 0.0
+    for ground_name in ("SB_FloorPlane", "SB_InfinityCurve"):
+        ground_obj = bpy_module.data.objects.get(ground_name)
+        if ground_obj is not None:
+            ground_obj.visible_camera = cam_above_ground
+
     return cam_obj
 
 

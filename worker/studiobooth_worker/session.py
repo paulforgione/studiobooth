@@ -275,8 +275,8 @@ class WorkerSession:
         if tmp_path.exists():
             os.replace(tmp_path, final_path)
 
-        # Clean up older preview files to keep temp dir bounded
-        old_seq = seq - 6
+        # Clean up older preview files to keep temp dir bounded (keep last 16 frames)
+        old_seq = seq - 16
         if old_seq > 0:
             for old_ext in ("jpg", "png"):
                 old_p = self.preview_dir / f"preview_{old_seq:06d}.{old_ext}"
