@@ -634,6 +634,10 @@ select {
   inset: 0;
   width: 100%;
   height: 100%;
+  cursor: default;
+}
+
+.viewport-overlay-canvas.space-pan {
   cursor: grab;
 }
 
@@ -642,7 +646,7 @@ select {
 }
 
 .viewport-overlay-canvas.panning {
-  cursor: move;
+  cursor: grabbing;
 }
 
 .viewport-overlay-canvas.dof-pick {

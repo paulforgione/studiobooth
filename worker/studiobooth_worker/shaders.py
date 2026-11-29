@@ -115,10 +115,26 @@ class LegoShaderFactory:
         bsdf = nodes.new("ShaderNodeBsdfPrincipled")
         bsdf.name = "SB_BSDF"
         bsdf.location = (550, 0)
-        links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+        finish = bc.finish.upper()
+        is_transmissive = finish in ("TRANSPARENT", "TRANSLUCENT", "GLITTER") or (
+            finish in ("SATIN", "RUBBER") and (bc.alpha < 0.95 or "trans" in bc.name.lower())
+        )
 
         lin_r, lin_g, lin_b = rgb_srgb_to_linear(bc.rgb)
         base_rgba = (lin_r, lin_g, lin_b, 1.0)
+        if is_transmissive:
+            # Cycles attenuates transmissive Base Color at every wall entry & exit (4-8x on hollow
+            # LEGO bricks). Lifting linear channels gently prevents dark reds/greens/blues from
+            # collapsing to black inside multi-walled bricks while keeping hues deep and saturated.
+            trans_rgba = (
+                min(1.0, lin_r ** 0.75) if lin_r > 0.0 else 0.0,
+                min(1.0, lin_g ** 0.75) if lin_g > 0.0 else 0.0,
+                min(1.0, lin_b ** 0.75) if lin_b > 0.0 else 0.0,
+                1.0,
+            )
+        else:
+            trans_rgba = base_rgba
 
         # --- Base color + subtle per-brick Object Info Random variation ---
         obj_info = nodes.new("ShaderNodeObjectInfo")
@@ -148,29 +164,10 @@ class LegoShaderFactory:
         hsv.location = (-40, 260)
         hsv.inputs["Hue"].default_value = 0.5
         hsv.inputs["Saturation"].default_value = 1.0
-        hsv.inputs["Color"].default_value = base_rgba
+        hsv.inputs["Color"].default_value = trans_rgba
         links.new(val_add.outputs["Value"], hsv.inputs["Value"])
 
         color_output = hsv.outputs["Color"]
-
-        # --- Optional PE_TEX_INFO UV Decal overlay ---
-        decal_alpha_sock = None
-        if texture_path:
-            tex_img = nodes.new("ShaderNodeTexImage")
-            tex_img.name = "SB_DecalImage"
-            tex_img.location = (-60, 520)
-            tex_img.extension = "CLIP"
-            tex_img.image = self._load_image(texture_path)
-
-            mix_decal = nodes.new("ShaderNodeMix")
-            mix_decal.data_type = "RGBA"
-            mix_decal.location = (220, 360)
-            links.new(tex_img.outputs["Alpha"], mix_decal.inputs["Factor"])
-            links.new(color_output, mix_decal.inputs["A"])
-            links.new(tex_img.outputs["Color"], mix_decal.inputs["B"])
-            color_output = mix_decal.outputs["Result"]
-            decal_alpha_sock = tex_img.outputs["Alpha"]
-
         links.new(color_output, bsdf.inputs["Base Color"])
 
         # --- Glow-in-the-Dark (GITD) / Glowing Neon / Luminous Emission ---
@@ -187,29 +184,7 @@ class LegoShaderFactory:
                     emit_rgba = base_rgba
                 emit_col_sock.default_value = emit_rgba
             if emit_str_sock is not None:
-                if decal_alpha_sock is not None:
-                    # Printed ink decals attenuate glow underneath so artwork stays crisp & legible
-                    decal_atten = nodes.new("ShaderNodeMath")
-                    decal_atten.operation = "MULTIPLY"
-                    decal_atten.location = (180, 140)
-                    decal_atten.inputs[1].default_value = 0.85
-                    links.new(decal_alpha_sock, decal_atten.inputs[0])
-
-                    inv_mask = nodes.new("ShaderNodeMath")
-                    inv_mask.operation = "SUBTRACT"
-                    inv_mask.use_clamp = True
-                    inv_mask.location = (310, 140)
-                    inv_mask.inputs[0].default_value = 1.0
-                    links.new(decal_atten.outputs["Value"], inv_mask.inputs[1])
-
-                    emit_mul = nodes.new("ShaderNodeMath")
-                    emit_mul.operation = "MULTIPLY"
-                    emit_mul.location = (430, 140)
-                    emit_mul.inputs[1].default_value = float(bc.luminance)
-                    links.new(inv_mask.outputs["Value"], emit_mul.inputs[0])
-                    links.new(emit_mul.outputs["Value"], emit_str_sock)
-                else:
-                    emit_str_sock.default_value = float(bc.luminance)
+                emit_str_sock.default_value = float(bc.luminance)
 
         # --- Procedural Surface Imperfections (Micro-Scratches + Fingerprints/Smudges) ---
         tex_coord = nodes.new("ShaderNodeTexCoord")
@@ -267,7 +242,6 @@ class LegoShaderFactory:
         links.new(smudge_ramp.outputs["Color"], smudge_mul.inputs[0])
 
         # Finish-calibrated base roughness & physical shader parameters
-        finish = bc.finish.upper()
         base_roughness = 0.085
         ior = 1.46  # Real molded LEGO ABS plastic
 
@@ -280,6 +254,17 @@ class LegoShaderFactory:
             set_bsdf_input(bsdf, 0.55, "Specular IOR Level", "Specular")
             set_bsdf_input(bsdf, 0.25, "Coat Weight", "Clearcoat")
             set_bsdf_input(bsdf, 0.02, "Coat Roughness", "Clearcoat Roughness")
+        elif finish == "TRANSLUCENT":
+            # BrickLink Studio Render-Only Translucent polycarbonate: frosted light-scattering glass
+            base_roughness = 0.12
+            ior = 1.54
+            set_bsdf_input(bsdf, 0.88, "Transmission Weight", "Transmission")
+            set_bsdf_input(bsdf, 0.0, "Metallic")
+            set_bsdf_input(bsdf, 0.52, "Specular IOR Level", "Specular")
+            set_bsdf_input(bsdf, 0.18, "Subsurface Weight", "Subsurface")
+            set_bsdf_input(bsdf, 0.0025, "Subsurface Scale")
+            set_bsdf_input(bsdf, 0.25, "Coat Weight", "Clearcoat")
+            set_bsdf_input(bsdf, 0.04, "Coat Roughness", "Clearcoat Roughness")
         elif finish == "CHROME":
             base_roughness = 0.04
             set_bsdf_input(bsdf, 1.0, "Metallic")
@@ -288,23 +273,47 @@ class LegoShaderFactory:
             base_roughness = 0.22
             set_bsdf_input(bsdf, 1.0, "Metallic")
             set_bsdf_input(bsdf, 0.15, "Anisotropic")
-        elif finish in ("PEARL", "SATIN"):
-            base_roughness = 0.18 if finish == "PEARL" else 0.14
-            set_bsdf_input(bsdf, 0.72 if finish == "PEARL" else 0.35, "Metallic")
+        elif finish == "PEARL":
+            base_roughness = 0.18
+            set_bsdf_input(bsdf, 0.72, "Metallic")
             set_bsdf_input(bsdf, 0.25, "Coat Weight", "Clearcoat")
             set_bsdf_input(bsdf, 0.08, "Coat Roughness", "Clearcoat Roughness")
+        elif finish == "SATIN":
+            if is_transmissive:
+                # Real LEGO Satin / Opal Trans-* bricks: frosted opalescent polycarbonate
+                base_roughness = 0.16
+                ior = 1.585
+                set_bsdf_input(bsdf, 0.80, "Transmission Weight", "Transmission")
+                set_bsdf_input(bsdf, 0.0, "Metallic")
+                set_bsdf_input(bsdf, 0.28, "Subsurface Weight", "Subsurface")
+                set_bsdf_input(bsdf, 0.0025, "Subsurface Scale")
+                set_bsdf_input(bsdf, 0.42, "Coat Weight", "Clearcoat")
+                set_bsdf_input(bsdf, 0.04, "Coat Roughness", "Clearcoat Roughness")
+            else:
+                base_roughness = 0.14
+                set_bsdf_input(bsdf, 0.35, "Metallic")
+                set_bsdf_input(bsdf, 0.25, "Coat Weight", "Clearcoat")
+                set_bsdf_input(bsdf, 0.08, "Coat Roughness", "Clearcoat Roughness")
         elif finish == "RUBBER":
-            base_roughness = 0.62
-            ior = 1.52
-            set_bsdf_input(bsdf, 0.0, "Metallic")
-            set_bsdf_input(bsdf, 0.35, "Specular IOR Level", "Specular")
+            if is_transmissive:
+                base_roughness = 0.36
+                ior = 1.48
+                set_bsdf_input(bsdf, 0.72, "Transmission Weight", "Transmission")
+                set_bsdf_input(bsdf, 0.15, "Subsurface Weight", "Subsurface")
+                set_bsdf_input(bsdf, 0.0, "Metallic")
+                set_bsdf_input(bsdf, 0.38, "Specular IOR Level", "Specular")
+            else:
+                base_roughness = 0.62
+                ior = 1.52
+                set_bsdf_input(bsdf, 0.0, "Metallic")
+                set_bsdf_input(bsdf, 0.35, "Specular IOR Level", "Specular")
         elif finish == "MILKY":
             base_roughness = 0.20
             ior = 1.49
             set_bsdf_input(bsdf, 0.35, "Subsurface Weight", "Subsurface")
             set_bsdf_input(bsdf, 0.25, "Transmission Weight", "Transmission")
         elif finish in ("GLITTER", "SPECKLE"):
-            base_roughness = 0.07 if finish == "GLITTER" else 0.16
+            base_roughness = 0.06 if finish == "GLITTER" else 0.16
             ior = 1.585 if finish == "GLITTER" else 1.46
             if finish == "GLITTER":
                 set_bsdf_input(bsdf, 0.92, "Transmission Weight", "Transmission")
@@ -434,3 +443,50 @@ class LegoShaderFactory:
         norm_sock = get_bsdf_input(bsdf, "Normal")
         if norm_sock is not None:
             links.new(final_normal_sock, norm_sock)
+
+        # --- Optional PE_TEX_INFO UV Decal overlay as opaque printed ink ---
+        # Composited via MixShader (not Base Color mix) so printed artwork stays 100% opaque,
+        # non-metallic, and non-emissive even on Transparent, Translucent, Luminous, Chrome, or GITD bricks!
+        final_shader_out = bsdf.outputs["BSDF"]
+        if texture_path:
+            tex_img = nodes.new("ShaderNodeTexImage")
+            tex_img.name = "SB_DecalImage"
+            tex_img.location = (220, 480)
+            tex_img.extension = "CLIP"
+            tex_img.image = self._load_image(texture_path)
+
+            decal_bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+            decal_bsdf.name = "SB_DecalBSDF"
+            decal_bsdf.location = (580, 420)
+            links.new(tex_img.outputs["Color"], decal_bsdf.inputs["Base Color"])
+            set_bsdf_input(decal_bsdf, 0.0, "Metallic")
+            set_bsdf_input(decal_bsdf, 0.0, "Transmission Weight", "Transmission")
+            set_bsdf_input(decal_bsdf, 1.48, "IOR")
+            set_bsdf_input(decal_bsdf, 0.48, "Specular IOR Level", "Specular")
+            set_bsdf_input(decal_bsdf, 0.14, "Coat Weight", "Clearcoat")
+            set_bsdf_input(decal_bsdf, 0.05, "Coat Roughness", "Clearcoat Roughness")
+
+            ink_rough = nodes.new("ShaderNodeMath")
+            ink_rough.operation = "ADD"
+            ink_rough.use_clamp = True
+            ink_rough.location = (380, 260)
+            ink_rough.inputs[0].default_value = 0.15
+            links.new(imp_add.outputs["Value"], ink_rough.inputs[1])
+            ink_rough_sock = get_bsdf_input(decal_bsdf, "Roughness")
+            if ink_rough_sock is not None:
+                links.new(ink_rough.outputs["Value"], ink_rough_sock)
+
+            ink_norm_sock = get_bsdf_input(decal_bsdf, "Normal")
+            if ink_norm_sock is not None:
+                links.new(final_normal_sock, ink_norm_sock)
+
+            mix_decal_shader = nodes.new("ShaderNodeMixShader")
+            mix_decal_shader.name = "SB_DecalMixShader"
+            mix_decal_shader.location = (900, 140)
+            links.new(tex_img.outputs["Alpha"], mix_decal_shader.inputs["Fac"])
+            links.new(bsdf.outputs["BSDF"], mix_decal_shader.inputs[1])
+            links.new(decal_bsdf.outputs["BSDF"], mix_decal_shader.inputs[2])
+            final_shader_out = mix_decal_shader.outputs["Shader"]
+            out.location = (1100, 140)
+
+        links.new(final_shader_out, out.inputs["Surface"])

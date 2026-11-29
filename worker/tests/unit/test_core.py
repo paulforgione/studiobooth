@@ -88,8 +88,10 @@ def test_gitd_and_luminous_color_luminance(tmp_path: Path) -> None:
     custom_dir.mkdir()
     (custom_dir / "CustomColorDefinition.txt").write_text(
         "Studio Color Code\tBL Color Code\tLDraw Color Code\tLDD color code\tStudio Color Name\tBL Color Name\tLDraw Color Name\tLDD Color Name\tRGB value\tAlpha\tCategoryName\tColor Group Index\tnote\tEdge\tCMYK\tRenderGroup\n"
+        "509002\t20\t509002\t9002\tTranslucent Green\tTrans-Green\tTranslucent Green\tTranslucent Green\t#227740\t0.5\tTransparent Colors\t12\tto_bl,to_ldd\t\t\tTranslucent(Render Only)\n"
         "509008\t17\t509008\t9008\tGlow in Dark Red\tTrans-Red\tGlow in Dark Red\tGlow in Dark Red\t#E0685C\t0.98\tMilky Colors\t1\tto_bl,to_ldd\t\t\tGlow in Dark(Render Only)\n"
         "509016\t108\t509016\t9016\tGlowing Neon Green\tTrans-Bright Green\tGlowing Neon Green\tGlowing Neon Green\t#37FE00\t0.75\tTransparent Colors\t9\tto_bl,to_ldd\t\t\tGlowing Neon(Render Only)\n"
+        "509023\t17\t509023\t9023\tLuminous Soft Red\tTrans-Red\tLuminous Soft Red\tLuminous Soft Red\t#C81908\t0.62\tTransparent Colors\t1\tto_bl,to_ldd\t\t\tLuminous Soft(Render Only)\n"
         "509027\t12\t509027\t9027\tLuminous White\tTrans-Clear\tLuminous White\tLuminous White\t#FBFBFB\t0.62\tTransparent Colors\t-1\tto_bl,to_ldd\t\t\tLuminous(Render Only)\n",
         encoding="utf-8",
     )
@@ -111,6 +113,17 @@ def test_gitd_and_luminous_color_luminance(tmp_path: Path) -> None:
 
     lumi = reg.resolve(509027, "ldraw")
     assert lumi.luminance >= 4.0
+
+    # BrickLink Studio writes CustomColors into model.ldr with 1_000_000 + LDD_code (1009xxx)
+    trans_green_model_ldr = reg.resolve(1009002, "ldraw")
+    assert trans_green_model_ldr.name == "Translucent Green"
+    assert trans_green_model_ldr.finish == "TRANSLUCENT"
+    assert trans_green_model_ldr.luminance == 0.0
+
+    lumi_soft_red_model_ldr = reg.resolve(1009023, "ldraw")
+    assert lumi_soft_red_model_ldr.name == "Luminous Soft Red"
+    assert lumi_soft_red_model_ldr.finish == "TRANSPARENT"
+    assert lumi_soft_red_model_ldr.luminance >= 1.0
 
     # CustomColors fallback bl_code=17 must NOT clobber real Trans-Red (17)
     trans_red = reg.resolve(17, "studio")

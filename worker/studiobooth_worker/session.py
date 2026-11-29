@@ -246,6 +246,7 @@ class WorkerSession:
         self.scene.cycles.samples = samples
         self.scene.cycles.use_denoising = use_denoising
         self.scene.cycles.max_bounces = max_bounces
+        self.scene.cycles.transmission_bounces = max(8, max_bounces)
         self.scene.cycles.transparent_max_bounces = max(8, max_bounces)
         if hasattr(self.scene, "use_nodes"):
             self.scene.use_nodes = False
@@ -465,8 +466,8 @@ class WorkerSession:
                     else:
                         # Progressive refinement ladder with preemption between tiers
                         ladder = (
-                            (max(320, vp_w // 2), max(180, vp_h // 2), 4, True, 6, "refine"),
-                            (vp_w, vp_h, 16, True, 10, "refine"),
+                            (max(320, vp_w // 2), max(180, vp_h // 2), 4, True, 8, "refine"),
+                            (vp_w, vp_h, 16, True, 12, "refine"),
                             (vp_w, vp_h, 32, True, 12, "settled"),
                         )
                         for lw, lh, spp, denoise, bounces, tier in ladder:

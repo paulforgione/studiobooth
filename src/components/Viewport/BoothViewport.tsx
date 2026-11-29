@@ -172,12 +172,55 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   }>({ active: false, mode: "orbit", lastX: 0, lastY: 0, moved: false, pointerId: null });
   const [isDragging, setIsDragging] = useState(false);
   const [dragMode, setDragMode] = useState<"orbit" | "pan">("orbit");
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const spaceHeldRef = useRef(false);
   const [wipePercent, setWipePercent] = useState(50);
   const draggingWipeRef = useRef(false);
   const wheelEndTimerRef = useRef<number | null>(null);
   const frameSizeRef = useRef({ w: 960, h: 540 });
   const onCameraChangeRef = useRef(onCameraChange);
   onCameraChangeRef.current = onCameraChange;
+  const hasModelRef = useRef(false);
+  hasModelRef.current = Boolean(model) && viewMode === "live";
+
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (!hasModelRef.current || isEditableTarget(e.target)) return;
+      // Prevent Space from activating a previously focused toolbar button or scrolling
+      e.preventDefault();
+      if (!spaceHeldRef.current) {
+        spaceHeldRef.current = true;
+        setSpaceHeld(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (spaceHeldRef.current) {
+        spaceHeldRef.current = false;
+        setSpaceHeld(false);
+      }
+    };
+    const onBlur = () => {
+      if (spaceHeldRef.current) {
+        spaceHeldRef.current = false;
+        setSpaceHeld(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -393,7 +436,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     if (e.button === 1 || e.button === 2) {
       e.preventDefault();
     }
-    if (dofPickMode && e.button === 0 && !e.ctrlKey && !e.shiftKey) {
+    if (dofPickMode && e.button === 0 && !spaceHeldRef.current && !e.ctrlKey && !e.shiftKey) {
       const rect = e.currentTarget.getBoundingClientRect();
       const u = (e.clientX - rect.left) / Math.max(1, rect.width);
       const v = (e.clientY - rect.top) / Math.max(1, rect.height);
@@ -401,6 +444,19 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
       setDofPickMode(false);
       return;
     }
+
+    // BrickLink Studio macOS trackpad & mouse navigation:
+    // - Space + drag (or middle-click / Shift + right-drag): Pan camera
+    // - 2-finger click & drag (right-click / Ctrl + left-click): Rotate (orbit) camera
+    // - Plain 1-finger click & drag: No-op (selection marquee in Studio; not needed in Booth)
+    let mode: "orbit" | "pan" | null = null;
+    if (spaceHeldRef.current || e.button === 1 || (e.shiftKey && e.button === 2)) {
+      mode = "pan";
+    } else if (e.button === 2 || (e.ctrlKey && e.button === 0)) {
+      mode = "orbit";
+    }
+    if (mode === null) return;
+
     if (wheelEndTimerRef.current) {
       window.clearTimeout(wheelEndTimerRef.current);
       wheelEndTimerRef.current = null;
@@ -412,10 +468,6 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         // Fallback handled by window pointer listeners
       }
     }
-    const mode: "orbit" | "pan" =
-      e.button === 2 || e.button === 1 || e.shiftKey || (e.ctrlKey && e.button === 0)
-        ? "pan"
-        : "orbit";
     dragStateRef.current = {
       active: true,
       mode,
@@ -689,7 +741,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
               ref={canvasRef}
               className={`viewport-overlay-canvas ${
                 isDragging ? (dragMode === "pan" ? "panning" : "dragging") : ""
-              } ${dofPickMode ? "dof-pick" : ""}`}
+              } ${!isDragging && spaceHeld ? "space-pan" : ""} ${dofPickMode ? "dof-pick" : ""}`}
               onPointerDown={handlePointerDown}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
@@ -764,8 +816,8 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           )}
         </div>
         <div className="statusbar-group">
-          <span>Drag: Orbit</span>
-          <span>2-Finger / Right-Drag: Pan</span>
+          <span>2-Finger / Right-Drag: Rotate</span>
+          <span>Space + Drag: Pan</span>
           <span>Scroll: Zoom</span>
         </div>
       </div>
