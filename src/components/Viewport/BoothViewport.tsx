@@ -170,9 +170,15 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [wipePercent, setWipePercent] = useState(50);
   const draggingWipeRef = useRef(false);
-  const lastInteractiveEmitRef = useRef(0);
-  const settleTimerRef = useRef<number | null>(null);
   const wheelEndTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (wheelEndTimerRef.current) {
+        window.clearTimeout(wheelEndTimerRef.current);
+      }
+    };
+  }, []);
 
   const isQueueRendering = queue.active_job_id !== null;
 
@@ -294,20 +300,6 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     }
   }, [isDragging, model, stage.camera, wireframeSegments, frameW, frameH]);
 
-  const scheduleInteractivePreview = () => {
-    const now = performance.now();
-    if (now - lastInteractiveEmitRef.current > 110) {
-      lastInteractiveEmitRef.current = now;
-      onCameraChange(true);
-    }
-    if (settleTimerRef.current) {
-      window.clearTimeout(settleTimerRef.current);
-    }
-    settleTimerRef.current = window.setTimeout(() => {
-      onCameraChange(false);
-    }, 160);
-  };
-
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!model || isQueueRendering) return;
     if (dofPickMode) {
@@ -317,6 +309,10 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
       onRaycastFocus(u, v);
       setDofPickMode(false);
       return;
+    }
+    if (wheelEndTimerRef.current) {
+      window.clearTimeout(wheelEndTimerRef.current);
+      wheelEndTimerRef.current = null;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
@@ -370,16 +366,16 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         },
       };
     });
-    scheduleInteractivePreview();
   };
 
   const handlePointerUp = () => {
     if (!dragStateRef.current.active) return;
+    const didMove = dragStateRef.current.moved;
     dragStateRef.current.active = false;
+    dragStateRef.current.moved = false;
     setIsDragging(false);
-    if (dragStateRef.current.moved) {
-      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = window.setTimeout(() => onCameraChange(false), 120);
+    if (didMove) {
+      onCameraChange(false);
     }
   };
 
@@ -387,8 +383,6 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     if (!model || isQueueRendering) return;
     e.preventDefault();
     setIsDragging(true);
-    if (wheelEndTimerRef.current) window.clearTimeout(wheelEndTimerRef.current);
-    wheelEndTimerRef.current = window.setTimeout(() => setIsDragging(false), 180);
 
     const factor = e.deltaY > 0 ? 1.08 : 0.92;
     setStage((prev) => ({
@@ -400,7 +394,22 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         distance: Math.max(0.05, Math.min(20, prev.camera.distance * factor)),
       },
     }));
-    scheduleInteractivePreview();
+
+    if (dragStateRef.current.active) {
+      dragStateRef.current.moved = true;
+      return;
+    }
+
+    if (wheelEndTimerRef.current) {
+      window.clearTimeout(wheelEndTimerRef.current);
+    }
+    wheelEndTimerRef.current = window.setTimeout(() => {
+      wheelEndTimerRef.current = null;
+      if (!dragStateRef.current.active) {
+        setIsDragging(false);
+        onCameraChange(false);
+      }
+    }, 260);
   };
 
   const handleResetAutoFit = () => {
@@ -585,6 +594,8 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onLostPointerCapture={handlePointerUp}
             onWheel={handleWheel}
           />
           {dofReticle && stage.camera.dof_enabled && (
