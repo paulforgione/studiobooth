@@ -4,6 +4,8 @@ dist/
 website/.next/
 website/.vercel/
 website/out/
+website/next-env.d.ts
+website/tsconfig.tsbuildinfo
 target/
 src-tauri/target/
 src-tauri/gen/

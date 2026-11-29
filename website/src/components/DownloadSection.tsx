@@ -1,0 +1,196 @@
+"use client";
+
+import React from "react";
+import { Download, ExternalLink, Laptop, Monitor, Terminal } from "lucide-react";
+import { usePlatform } from "./PlatformProvider";
+import { AndroidWindowsLinuxToggle, CopyDesktopLinkButton } from "./PlatformToggle";
+import { DOWNLOAD_SECTION, PLATFORM_COPY } from "@/content/copy";
+import { GITHUB_RELEASES_URL, GITHUB_REPO_URL, type ReleaseManifest } from "@/lib/releases";
+import type { DesktopPlatform } from "@/lib/platform";
+
+interface DownloadSectionProps {
+  release: ReleaseManifest;
+}
+
+const PLATFORM_ICON: Record<DesktopPlatform, React.ReactNode> = {
+  mac: <Laptop size={16} aria-hidden="true" />,
+  windows: <Monitor size={16} aria-hidden="true" />,
+  linux: <Terminal size={16} aria-hidden="true" />,
+};
+
+export function HeroDownloadActions({ release }: DownloadSectionProps) {
+  const { activeDesktop, visitorOs, isMobile } = usePlatform();
+  const info = release.platforms[activeDesktop];
+  const copy = PLATFORM_COPY[activeDesktop];
+
+  const desktopLabel =
+    activeDesktop === "mac" ? "Mac" : activeDesktop === "windows" ? "Windows PC" : "Linux PC";
+
+  return (
+    <div className="hero-actions-wrap">
+      <div className="hero-cta-row">
+        <a
+          href={info.primary.url}
+          className="btn btn-primary btn-lg"
+          target={info.primary.url.startsWith("http") ? "_blank" : undefined}
+          rel={info.primary.url.startsWith("http") ? "noopener noreferrer" : undefined}
+        >
+          <Download size={16} aria-hidden="true" />
+          <span>{info.ctaLabel}</span>
+          {release.version && <span className="btn-version">{release.version}</span>}
+        </a>
+
+        {isMobile ? (
+          <CopyDesktopLinkButton targetLabel={desktopLabel} />
+        ) : (
+          <a
+            href={GITHUB_REPO_URL}
+            className="btn btn-secondary btn-lg"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>View on GitHub</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+
+      <div className="hero-meta-row">
+        <span>{copy.hardwareNote}</span>
+        {info.secondary && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              /
+            </span>
+            <a
+              href={info.secondary.url}
+              className="inline-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Also as {info.secondary.label}
+            </a>
+          </>
+        )}
+        {visitorOs === "ios" && (
+          <>
+            <span className="meta-sep" aria-hidden="true">
+              /
+            </span>
+            <a href="#download" className="inline-link">
+              Windows &amp; Linux installers below
+            </a>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DownloadSection({ release }: DownloadSectionProps) {
+  const { activeDesktop, showAndroidToggle, isMobile, setActiveDesktop } = usePlatform();
+  const activeInfo = release.platforms[activeDesktop];
+  const activeCopy = PLATFORM_COPY[activeDesktop];
+
+  const desktopLabel =
+    activeDesktop === "mac" ? "Mac" : activeDesktop === "windows" ? "Windows PC" : "Linux PC";
+
+  const allOrder: DesktopPlatform[] = ["mac", "windows", "linux"];
+
+  return (
+    <section id="download" className="section download-section">
+      <div className="container">
+        <div className="download-panel">
+          <div className="download-panel-header">
+            <h2>{DOWNLOAD_SECTION.heading}</h2>
+            <p>{DOWNLOAD_SECTION.subhead}</p>
+          </div>
+
+          {showAndroidToggle && <AndroidWindowsLinuxToggle className="download-android-toggle" />}
+
+          <div className="download-primary-card">
+            <div className="download-primary-info">
+              <div className="download-os-heading">
+                {PLATFORM_ICON[activeDesktop]}
+                <h3>Studio Booth for {activeInfo.osName}</h3>
+                {release.version && <span className="version-pill">{release.version}</span>}
+              </div>
+              <p className="download-req">{activeInfo.requirement}</p>
+              <p className="download-hw">{activeCopy.hardwareNote}</p>
+            </div>
+
+            <div className="download-primary-actions">
+              <a
+                href={activeInfo.primary.url}
+                className="btn btn-primary btn-lg"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={16} aria-hidden="true" />
+                <span>{activeInfo.primary.label}</span>
+              </a>
+
+              {activeInfo.secondary && (
+                <a
+                  href={activeInfo.secondary.url}
+                  className="btn btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>{activeInfo.secondary.label}</span>
+                </a>
+              )}
+
+              {isMobile && <CopyDesktopLinkButton targetLabel={desktopLabel} />}
+            </div>
+          </div>
+
+          <div className="download-all-grid" aria-label={DOWNLOAD_SECTION.otherPlatformsLabel}>
+            {allOrder.map((os) => {
+              const p = release.platforms[os];
+              const isCurrent = os === activeDesktop;
+              return (
+                <div
+                  key={os}
+                  className={`download-mini-card ${isCurrent ? "is-current" : ""}`}
+                >
+                  <div className="download-mini-top">
+                    <span className="download-mini-os">
+                      {PLATFORM_ICON[os]}
+                      <strong>{p.osName}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="mini-preview-btn"
+                      onClick={() => setActiveDesktop(os)}
+                    >
+                      {isCurrent ? "Selected" : "Show UI"}
+                    </button>
+                  </div>
+                  <p className="download-mini-req">{p.requirement}</p>
+                  <div className="download-mini-links">
+                    <a href={p.primary.url} target="_blank" rel="noopener noreferrer">
+                      {p.primary.format}
+                    </a>
+                    {p.secondary && (
+                      <a href={p.secondary.url} target="_blank" rel="noopener noreferrer">
+                        {p.secondary.format}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="download-footnote">
+            <span>Open source under GPLv3.</span>
+            <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer">
+              Browse all releases &amp; checksums on GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
