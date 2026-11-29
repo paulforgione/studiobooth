@@ -1,0 +1,3 @@
+# External and On-Demand Blender Runtime Instead of App Bundling
+
+Studio Booth does not bundle Blender inside its application installer; instead, it auto-detects an existing user-installed Blender (supporting 4.2+ through 5.x) and offers an optional in-app, SHA-256-verified download of a pinned headless Blender build from `download.blender.org` into local app data. Because Blender builds are ~870 MB on macOS arm64 and 1+ GB on Windows (with CUDA/OptiX/HIP/oneAPI kernels)—and embedding them creates massive installers plus heavy recursive codesigning/notarization overhead—decoupling the runtime keeps Studio Booth lightweight (~10–15 MB) across all platforms while preserving a zero-config experience for novices.

@@ -1,0 +1,25 @@
+# Build & dependency artifacts
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Runtime & test outputs
+tmp/
+test_output/
+*.exr
+*.log

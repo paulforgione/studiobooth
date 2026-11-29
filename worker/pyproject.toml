@@ -1,0 +1,20 @@
+[project]
+name = "studiobooth-worker"
+version = "0.1.0"
+description = "Headless Blender Cycles worker and LDraw/.io pipeline for Studio Booth"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

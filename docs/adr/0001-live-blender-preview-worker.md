@@ -1,0 +1,3 @@
+# Live Blender Preview Worker Instead of a Native 3D Viewport
+
+Studio Booth uses a persistent headless Blender worker to stream adaptive Cycles preview frames to the desktop UI (augmented with a lightweight 60fps guide/pivot overlay during drag and worker-side `scene.ray_cast()` for click-to-focus Depth of Field) rather than rendering the Model in a separate native 3D engine. We chose this so the staging preview accurately reflects final Cycles lighting, shaders, reflections, and depth of field across macOS, Windows, and Linux while maintaining a single LDraw geometry and shader pipeline in Blender—trading native 60fps rasterization for WYSIWYG parity and cross-platform consistency.

@@ -1,0 +1,379 @@
+import React, { useCallback, useEffect, useRef } from "react";
+import { Cpu, FolderOpen, Layers, ListOrdered, Settings } from "lucide-react";
+
+import { api } from "./api/tauriBridge";
+import { StatusBanners } from "./components/Banners/StatusBanners";
+import { HistoryStrip } from "./components/HistoryStrip/HistoryStrip";
+import { StageInspector } from "./components/Inspector/StageInspector";
+import { QueueDrawer } from "./components/QueueDrawer/QueueDrawer";
+import { SettingsModal } from "./components/SettingsModal/SettingsModal";
+import { BoothViewport } from "./components/Viewport/BoothViewport";
+import { useBoothStore } from "./store/useBoothStore";
+import type {
+  AppSettings,
+  ComputeDeviceInfo,
+  PreviewFrameEvent,
+  RenderHistoryItem,
+  RenderQueueState,
+  StudioCamera,
+  WorkerProgressEvent,
+} from "./types";
+
+export const App: React.FC = () => {
+  const store = useBoothStore();
+  const previewDebounceRef = useRef<number | null>(null);
+
+  const triggerPreview = useCallback((interactive: boolean) => {
+    const state = useBoothStore.getState();
+    if (!state.model || state.queue.active_job_id !== null) return;
+    const send = () => {
+      const latest = useBoothStore.getState();
+      if (!latest.model) return;
+      api.updateStagePreview(latest.stage, 960, 540, interactive).catch((err) => {
+        useBoothStore.getState().setError(String(err));
+      });
+    };
+    if (interactive) {
+      send();
+      return;
+    }
+    if (previewDebounceRef.current) {
+      window.clearTimeout(previewDebounceRef.current);
+    }
+    previewDebounceRef.current = window.setTimeout(send, 80);
+  }, []);
+
+  const loadModelFromPath = useCallback(
+    async (path: string, keepStage: boolean) => {
+      const state = useBoothStore.getState();
+      state.setLoadingModel(true);
+      state.setError(null);
+      try {
+        const res = await api.openModel(path, state.stage.realism);
+        const computeLabel = `${res.worker.compute.backend} · ${
+          res.worker.compute.devices[0] || "Cycles"
+        }`;
+        const loaded = {
+          sourcePath: res.extracted.source_path,
+          modelName: res.extracted.model_name,
+          cameras: res.extracted.cameras as StudioCamera[],
+          brickCount: res.worker.brick_count,
+          uniqueMeshes: res.worker.unique_meshes,
+          bboxMin: res.worker.bbox_min,
+          bboxMax: res.worker.bbox_max,
+          rootOffset: res.worker.root_offset,
+          missingParts: res.worker.missing_parts,
+          wasEncrypted: res.extracted.was_encrypted,
+          autoCamera: res.worker.auto_camera,
+        };
+
+        if (keepStage) {
+          useBoothStore.setState((prev) => ({
+            model: loaded,
+            loadingModel: false,
+            modelExternallyModified: false,
+            activeComputeLabel: computeLabel,
+            stage: prev.stage,
+          }));
+        } else {
+          useBoothStore.getState().setModelLoaded(loaded, res.thumbnail_url, computeLabel);
+        }
+
+        // Kick off initial Cycles progressive preview
+        setTimeout(() => triggerPreview(false), 30);
+      } catch (err) {
+        useBoothStore.getState().setLoadingModel(false);
+        useBoothStore.getState().setError(`Failed to open model: ${String(err)}`);
+      }
+    },
+    [triggerPreview]
+  );
+
+  // Bootstrap app state & subscribe to Rust backend events
+  useEffect(() => {
+    let unlisteners: Array<() => void> = [];
+
+    (async () => {
+      try {
+        const boot = await api.getBootstrapState();
+        useBoothStore.getState().setBootstrap(boot);
+
+        if (boot.blender) {
+          api
+            .probeComputeDevices()
+            .then((devRes) => {
+              const devs = (devRes.devices || []) as ComputeDeviceInfo[];
+              useBoothStore.getState().setComputeDevices(devs);
+              const rec = devs.find((d) => d.recommended) || devs[0];
+              if (rec) {
+                useBoothStore.setState({ activeComputeLabel: `${rec.backend} · ${rec.name}` });
+              }
+            })
+            .catch(() => {});
+        }
+
+        unlisteners = await Promise.all([
+          api.listenEvent<PreviewFrameEvent>("preview_frame", (frame) => {
+            useBoothStore.getState().setPreviewFrame(frame);
+          }),
+          api.listenEvent<WorkerProgressEvent>("worker_progress", (prog) => {
+            useBoothStore.getState().setProgress(prog.percent >= 100 ? null : prog);
+          }),
+          api.listenEvent<RenderQueueState>("queue_updated", (q) => {
+            useBoothStore.getState().setQueue(q);
+          }),
+          api.listenEvent<RenderHistoryItem[]>("history_updated", (hist) => {
+            useBoothStore.getState().setHistory(hist);
+          }),
+          api.listenEvent<{ path: string }>("model_file_changed", () => {
+            useBoothStore.getState().setModelExternallyModified(true);
+          }),
+          api.listenEvent<{ target: string; phase: string; downloaded: number; total?: number }>(
+            "download_progress",
+            (dl) => {
+              const pct = dl.total ? Math.round((dl.downloaded / dl.total) * 100) : null;
+              useBoothStore.getState().setDownloadStatus({
+                target: dl.target,
+                phase: dl.phase,
+                percent: pct,
+              });
+            }
+          ),
+          api.listenEvent<{ message: string }>("worker_error", (e) => {
+            useBoothStore.getState().setError(e.message);
+          }),
+        ]);
+      } catch (err) {
+        useBoothStore.getState().setError(`Initialization error: ${String(err)}`);
+      }
+    })();
+
+    return () => {
+      unlisteners.forEach((fn) => fn());
+    };
+  }, []);
+
+  const handleOpenModelPicker = async () => {
+    const picked = await api.pickModelFile();
+    if (picked) {
+      await loadModelFromPath(picked, false);
+    }
+  };
+
+  const handleRaycastFocus = async (u: number, v: number) => {
+    try {
+      const res = await api.raycastFocus(u, v);
+      if (res.hit && res.distance) {
+        useBoothStore.getState().setDofReticle({
+          u,
+          v,
+          partName: res.part_name || "Brick",
+          distance: res.distance,
+        });
+        useBoothStore.getState().setStage((prev) => ({
+          ...prev,
+          camera: { ...prev.camera, dof_enabled: true, focus_distance: res.distance! },
+        }));
+        triggerPreview(false);
+      }
+    } catch (err) {
+      useBoothStore.getState().setError(String(err));
+    }
+  };
+
+  const handleEnqueue = async (autoStart: boolean) => {
+    try {
+      await api.enqueueRender(useBoothStore.getState().stage);
+      if (autoStart) {
+        await api.startQueue();
+      } else {
+        useBoothStore.getState().setQueueDrawerOpen(true);
+      }
+    } catch (err) {
+      useBoothStore.getState().setError(String(err));
+    }
+  };
+
+  const handleSaveSettings = async (newSettings: AppSettings) => {
+    try {
+      const res = await api.updateSettings(newSettings);
+      useBoothStore.getState().setSettings(newSettings);
+      useBoothStore.getState().setBlender(res.blender);
+      const boot = await api.getBootstrapState();
+      useBoothStore.getState().setBootstrap(boot);
+    } catch (err) {
+      useBoothStore.getState().setError(String(err));
+    }
+  };
+
+  const handleDownloadBlender = async () => {
+    try {
+      const info = await api.downloadManagedBlender();
+      useBoothStore.getState().setBlender(info);
+      useBoothStore.getState().setDownloadStatus(null);
+    } catch (err) {
+      useBoothStore.getState().setDownloadStatus(null);
+      useBoothStore.getState().setError(String(err));
+    }
+  };
+
+  const handleDownloadLdraw = async () => {
+    try {
+      await api.downloadLdrawComplete();
+      useBoothStore.getState().setDownloadStatus(null);
+      const boot = await api.getBootstrapState();
+      useBoothStore.getState().setBootstrap(boot);
+    } catch (err) {
+      useBoothStore.getState().setDownloadStatus(null);
+      useBoothStore.getState().setError(String(err));
+    }
+  };
+
+  const pendingJobs = store.queue.jobs.filter((j) => j.status === "pending").length;
+
+  return (
+    <div className="app-shell">
+      {/* Top Bar */}
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <span className="brand-title">Studio Booth</span>
+          <button className="btn" onClick={handleOpenModelPicker}>
+            <FolderOpen size={13} />
+            Open Model
+          </button>
+          {store.model && (
+            <div className="model-pill">
+              <Layers size={12} />
+              <strong>{store.model.modelName}</strong>
+              <span className="tabular">
+                {store.model.brickCount.toLocaleString()} bricks ({store.model.uniqueMeshes} unique)
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="topbar-actions">
+          <div className="gpu-badge" title="Active Cycles Compute Device">
+            <Cpu size={12} />
+            <span>{store.activeComputeLabel}</span>
+          </div>
+          <button
+            className={`btn ${store.queueDrawerOpen ? "btn-primary" : ""}`}
+            onClick={() => store.setQueueDrawerOpen(!store.queueDrawerOpen)}
+          >
+            <ListOrdered size={13} />
+            Queue{pendingJobs > 0 ? ` (${pendingJobs})` : ""}
+          </button>
+          <button className="btn" onClick={() => store.setSettingsOpen(true)}>
+            <Settings size={13} />
+            Settings
+          </button>
+        </div>
+      </header>
+
+      <StatusBanners
+        onReloadModel={() => {
+          if (store.model) loadModelFromPath(store.model.sourcePath, true);
+        }}
+        onDownloadBlender={handleDownloadBlender}
+        onDownloadLdraw={handleDownloadLdraw}
+      />
+
+      {/* Main Split View */}
+      <div className="workspace-body">
+        <div className="left-column">
+          <BoothViewport
+            onOpenModelPicker={handleOpenModelPicker}
+            onCameraChange={triggerPreview}
+            onRaycastFocus={handleRaycastFocus}
+            onCancelRender={() => api.cancelActiveRender().catch((e) => store.setError(String(e)))}
+            onPauseQueueToStage={() => api.pauseQueue().catch((e) => store.setError(String(e)))}
+          />
+          <HistoryStrip
+            onRevealOutput={(p) => api.revealInFileManager(p).catch(() => {})}
+          />
+        </div>
+
+        <StageInspector
+          onStageChanged={triggerPreview}
+          onPickCustomHdri={async () => {
+            const p = await api.pickHdriFile();
+            if (p) {
+              store.setStage((prev) => ({
+                ...prev,
+                lighting: { ...prev.lighting, preset_id: "custom", hdri_path: p },
+              }));
+              triggerPreview(false);
+            }
+          }}
+          onPickOutputDir={async () => {
+            const dir = await api.pickFolder("Select Render Output Folder");
+            if (dir) {
+              store.setStage((prev) => ({
+                ...prev,
+                output: { ...prev.output, output_dir: dir },
+              }));
+            }
+          }}
+          onRenderNow={() => handleEnqueue(true)}
+          onAddToQueue={() => handleEnqueue(false)}
+          onSavePreset={async (name) => {
+            const updated = await api.saveStagePreset(name, useBoothStore.getState().stage);
+            store.setPresets(updated);
+          }}
+          onDeletePreset={async (id) => {
+            const updated = await api.deleteStagePreset(id);
+            store.setPresets(updated);
+          }}
+        />
+
+        <QueueDrawer
+          onStartQueue={() => api.startQueue().catch((e) => store.setError(String(e)))}
+          onPauseQueue={() => api.pauseQueue().catch((e) => store.setError(String(e)))}
+          onCancelActive={() => api.cancelActiveRender().catch((e) => store.setError(String(e)))}
+          onRemoveJob={(id) => api.removeQueueJob(id).catch((e) => store.setError(String(e)))}
+          onClearCompleted={() => api.clearCompletedJobs().catch((e) => store.setError(String(e)))}
+        />
+      </div>
+
+      <SettingsModal
+        onSaveSettings={handleSaveSettings}
+        onImportPackZip={async () => {
+          const z = await api.pickZipFile();
+          if (z) {
+            await api.importCustomPackZip(z);
+            const boot = await api.getBootstrapState();
+            store.setBootstrap(boot);
+          }
+        }}
+        onLinkPackFolder={async () => {
+          const dir = await api.pickFolder("Select Custom Part Pack Folder (e.g., Fabuland)");
+          if (dir) {
+            await api.linkCustomPackFolder(dir);
+            const boot = await api.getBootstrapState();
+            store.setBootstrap(boot);
+          }
+        }}
+        onRemovePack={async (id) => {
+          await api.removeCustomPack(id);
+          const boot = await api.getBootstrapState();
+          store.setBootstrap(boot);
+        }}
+        onPickBlenderPath={async () => {
+          const exe = await api.pickExecutable("Select Blender Executable or Blender.app");
+          if (exe && store.settings) {
+            await handleSaveSettings({ ...store.settings, blender_path_override: exe });
+          }
+        }}
+        onDownloadBlender={handleDownloadBlender}
+        onDownloadLdraw={handleDownloadLdraw}
+      />
+    </div>
+  );
+};

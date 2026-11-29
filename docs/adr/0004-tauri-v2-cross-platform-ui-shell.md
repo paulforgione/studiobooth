@@ -1,0 +1,3 @@
+# Tauri v2 (Rust + React/TypeScript) for the Cross-Platform Desktop Shell
+
+Studio Booth uses Tauri v2 (Rust backend + React/TypeScript frontend) instead of native SwiftUI (macOS-only), Electron, or Qt/PySide6. Because the headless Blender worker owns all 3D geometry and Cycles rendering (ADR-0001), the UI shell only needs responsive studio controls, Canvas/WebGL drag overlays, A/B image comparison, and reliable local OS orchestration. Rust handles cross-platform Blender subprocess management, native ZipCrypto `.io` extraction, SHA-256 Blender downloads, case-insensitive Part Library indexing, and persistent Render Queue state from a single codebase with ~10–15 MB installers using each OS's native webview.
