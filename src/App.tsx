@@ -3,8 +3,10 @@ import {
   Crosshair,
   FolderOpen,
   ListOrdered,
+  Moon,
   RotateCcw,
   Settings,
+  Sun,
   Upload,
 } from "lucide-react";
 
@@ -30,6 +32,42 @@ export const App: React.FC = () => {
   const store = useBoothStore();
   const previewDebounceRef = useRef<number | null>(null);
   const [dragHovering, setDragHovering] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof document !== "undefined" && document.documentElement.dataset.theme === "light") {
+      return "light";
+    }
+    return "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => {
+      try {
+        if (!localStorage.getItem("sb_theme")) {
+          setTheme(e.matches ? "dark" : "light");
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("sb_theme", next);
+    } catch {
+      // ignore
+    }
+  };
 
   const triggerPreview = useCallback((interactive: boolean) => {
     const state = useBoothStore.getState();
@@ -399,6 +437,15 @@ export const App: React.FC = () => {
             <ListOrdered size={15} />
             <span>Queue</span>
             {pendingJobs > 0 && <span className="tool-badge tabular">{pendingJobs}</span>}
+          </button>
+
+          <button
+            className="tool-btn"
+            onClick={toggleTheme}
+            title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
+          >
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            <span>{theme === "dark" ? "Light" : "Dark"}</span>
           </button>
 
           <button

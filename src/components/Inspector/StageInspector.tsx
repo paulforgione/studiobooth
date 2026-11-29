@@ -84,7 +84,7 @@ function hexToRgb(hex: string): [number, number, number] {
 function sliderFillStyle(value: number, min: number, max: number): React.CSSProperties {
   const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(0.0001, max - min)) * 100));
   return {
-    background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, #15181f ${pct}%, #15181f 100%)`,
+    background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, var(--slider-track) ${pct}%, var(--slider-track) 100%)`,
   };
 }
 

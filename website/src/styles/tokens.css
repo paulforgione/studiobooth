@@ -1,15 +1,17 @@
 /* ==========================================================================
-   Studio Booth Marketing Site — Design Tokens
-   All visual styling flows from these variables so the visual direction can
-   be swapped or refined in one file without touching layout or copy.
+   Studio Booth Marketing Site — Design Tokens (Light + Dark Mode)
+   All visual styling flows from these variables so Light & Dark modes stay
+   harmonious across both the marketing site and the embedded app showcase.
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   /* Tabletop Cyclorama Light Palette */
   --bg-page: #f6f7f9;
   --bg-surface: #ffffff;
   --bg-subtle: #edf0f5;
   --bg-tint: #e4eaf3;
+  --header-bg: rgba(246, 247, 249, 0.88);
 
   /* Ink & Borders */
   --ink-primary: #111621;
@@ -26,14 +28,24 @@
   --stud-gold: #e5a014;
   --status-green: #22a06b;
 
-  /* App Window Dark Chrome (mirrors the real desktop app) */
-  --app-chrome: #181b21;
-  --app-chrome-deep: #13161b;
-  --app-panel: #20242c;
-  --app-surface: #282d38;
-  --app-border: #313846;
-  --app-ink: #eef2f7;
-  --app-ink-muted: #98a3b5;
+  /* Embedded App Window Chrome — Light Studio Theme */
+  --app-chrome: #eceff4;
+  --app-chrome-deep: #dfe4ec;
+  --app-topbar-bg: linear-gradient(180deg, #f9fafc 0%, #eceff4 100%);
+  --app-panel: #f7f8fa;
+  --app-surface: #ffffff;
+  --app-input: #ffffff;
+  --app-hairline: #d1d8e4;
+  --app-border: #d4dce8;
+  --app-ink: #141923;
+  --app-ink-muted: #5a667a;
+  --app-pill-bg: rgba(255, 255, 255, 0.88);
+  --app-pill-border: rgba(17, 24, 39, 0.1);
+  --app-seg-bg: #e7ecf3;
+  --app-seg-active: #1d8ee0;
+  --app-seg-active-ink: #ffffff;
+  --app-checker-a: #d8dee8;
+  --app-checker-b: #f1f4f8;
 
   /* Typography */
   --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -46,7 +58,94 @@
   --radius-lg: 16px;
   --radius-pill: 999px;
 
-  --shadow-window: 0 28px 64px -18px rgba(17, 22, 33, 0.28), 0 4px 16px -4px rgba(17, 22, 33, 0.12);
+  --shadow-window: 0 28px 64px -18px rgba(17, 22, 33, 0.24), 0 4px 16px -4px rgba(17, 22, 33, 0.1);
   --shadow-soft: 0 10px 30px -14px rgba(17, 22, 33, 0.12);
   --focus-ring: 0 0 0 3px rgba(29, 142, 224, 0.35);
+}
+
+/* Automatic Dark Mode via OS preference (unless user chose Light) & Explicit Dark Mode */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-page: #14171d;
+    --bg-surface: #1c2028;
+    --bg-subtle: #242934;
+    --bg-tint: #2a3140;
+    --header-bg: rgba(20, 23, 29, 0.86);
+
+    --ink-primary: #eef2f7;
+    --ink-secondary: #a8b3c5;
+    --ink-muted: #7b869a;
+    --border-subtle: #2b313e;
+    --border-strong: #3d4658;
+
+    --accent: #3eaee6;
+    --accent-hover: #5ac0f4;
+    --accent-soft: rgba(62, 174, 230, 0.15);
+    --accent-border: rgba(62, 174, 230, 0.45);
+    --status-green: #2fb380;
+
+    --app-chrome: #181b21;
+    --app-chrome-deep: #13161b;
+    --app-topbar-bg: linear-gradient(180deg, #21252d 0%, #1b1f26 100%);
+    --app-panel: #20242c;
+    --app-surface: #282d38;
+    --app-input: #15181e;
+    --app-hairline: #101318;
+    --app-border: #313846;
+    --app-ink: #eef2f7;
+    --app-ink-muted: #98a3b5;
+    --app-pill-bg: rgba(20, 23, 29, 0.8);
+    --app-pill-border: rgba(255, 255, 255, 0.09);
+    --app-seg-bg: #15181e;
+    --app-seg-active: #3eaee6;
+    --app-seg-active-ink: #ffffff;
+    --app-checker-a: #2b303a;
+    --app-checker-b: #20242c;
+
+    --shadow-window: 0 32px 72px -18px rgba(0, 0, 0, 0.65), 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+    --shadow-soft: 0 14px 36px -14px rgba(0, 0, 0, 0.48);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #14171d;
+  --bg-surface: #1c2028;
+  --bg-subtle: #242934;
+  --bg-tint: #2a3140;
+  --header-bg: rgba(20, 23, 29, 0.86);
+
+  --ink-primary: #eef2f7;
+  --ink-secondary: #a8b3c5;
+  --ink-muted: #7b869a;
+  --border-subtle: #2b313e;
+  --border-strong: #3d4658;
+
+  --accent: #3eaee6;
+  --accent-hover: #5ac0f4;
+  --accent-soft: rgba(62, 174, 230, 0.15);
+  --accent-border: rgba(62, 174, 230, 0.45);
+  --status-green: #2fb380;
+
+  --app-chrome: #181b21;
+  --app-chrome-deep: #13161b;
+  --app-topbar-bg: linear-gradient(180deg, #21252d 0%, #1b1f26 100%);
+  --app-panel: #20242c;
+  --app-surface: #282d38;
+  --app-input: #15181e;
+  --app-hairline: #101318;
+  --app-border: #313846;
+  --app-ink: #eef2f7;
+  --app-ink-muted: #98a3b5;
+  --app-pill-bg: rgba(20, 23, 29, 0.8);
+  --app-pill-border: rgba(255, 255, 255, 0.09);
+  --app-seg-bg: #15181e;
+  --app-seg-active: #3eaee6;
+  --app-seg-active-ink: #ffffff;
+  --app-checker-a: #2b303a;
+  --app-checker-b: #20242c;
+
+  --shadow-window: 0 32px 72px -18px rgba(0, 0, 0, 0.65), 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 14px 36px -14px rgba(0, 0, 0, 0.48);
 }

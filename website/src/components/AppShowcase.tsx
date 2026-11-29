@@ -58,12 +58,14 @@ function WindowTitleBar({
     return (
       <div className="os-titlebar os-titlebar-win" aria-label="Windows window bar">
         <div className="win-title-left">
-          <span className="mini-brick-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </span>
+          <img
+            className="mini-brand-icon"
+            src="/brand-icon.png"
+            alt=""
+            width={16}
+            height={16}
+            aria-hidden="true"
+          />
           <span className="os-title-text">{title}</span>
         </div>
         <div className="win-controls" aria-hidden="true">
@@ -338,7 +340,7 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
         </div>
       ) : (
         <div className="mock-app-shell">
-          {/* App Topbar matching real Studio Booth layout */}
+          {/* App Topbar matching real Studio Booth layout — non-interactive chrome subtly muted */}
           <div className="mock-topbar">
             <div className="mock-topbar-left">
               <div className="mock-brand">
@@ -352,13 +354,13 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
                 />
                 <span className="mock-brand-name">Studio Booth</span>
               </div>
-              <span className="mock-divider" />
-              <span className="mock-tool">
-                <FolderOpen size={13} aria-hidden="true" />
+              <span className="mock-divider mock-static-hide-mobile" />
+              <span className="mock-tool mock-static mock-static-hide-mobile" aria-hidden="true">
+                <FolderOpen size={13} />
                 <span>Open</span>
               </span>
-              <span className="mock-tool">
-                <RotateCcw size={13} aria-hidden="true" />
+              <span className="mock-tool mock-static mock-static-hide-mobile" aria-hidden="true">
+                <RotateCcw size={13} />
                 <span>Fit View</span>
               </span>
               <button
@@ -373,17 +375,17 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
             </div>
 
             <div className="mock-topbar-right">
-              <span className="mock-gpu-badge">
+              <span className="mock-gpu-badge mock-static">
                 <span className="mock-gpu-dot" aria-hidden="true" />
                 <span>{platformCopy.gpuStatus}</span>
               </span>
-              <span className="mock-tool">
-                <ListOrdered size={13} aria-hidden="true" />
+              <span className="mock-tool mock-static mock-static-hide-mobile" aria-hidden="true">
+                <ListOrdered size={13} />
                 <span>Queue</span>
                 <span className="mock-queue-count">3</span>
               </span>
-              <span className="mock-tool">
-                <Settings size={13} aria-hidden="true" />
+              <span className="mock-tool mock-static mock-static-hide-mobile" aria-hidden="true">
+                <Settings size={13} />
                 <span>Settings</span>
               </span>
             </div>
@@ -400,7 +402,7 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
                   <span>{LIGHTING_PRESETS.find((l) => l.id === lighting)?.name}</span>
                 </span>
                 <span className="mock-hud-pill mock-hud-hint">
-                  Try clicking lights on the right
+                  Try the highlighted controls
                 </span>
               </div>
 
@@ -416,10 +418,10 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
                 />
               </div>
 
-              {/* Bottom Session Strip */}
-              <div className="mock-history-strip">
+              {/* Bottom Session Strip (non-interactive preview chrome, muted) */}
+              <div className="mock-history-strip mock-static" aria-hidden="true">
                 <span className="mock-history-label">Session Renders</span>
-                <div className="mock-history-thumbs" aria-hidden="true">
+                <div className="mock-history-thumbs">
                   <span className="mock-thumb is-active">Hero 3/4</span>
                   <span className="mock-thumb">Cockpit Macro</span>
                   <span className="mock-thumb">Cutout PNG</span>
@@ -433,6 +435,7 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
                 <div className="mock-section-title">
                   <Sun size={12} aria-hidden="true" />
                   <span>Lighting</span>
+                  <span className="mock-interactive-tag">Interactive</span>
                 </div>
                 <div className="mock-lighting-grid">
                   {LIGHTING_PRESETS.map((preset) => (
@@ -498,20 +501,20 @@ export function AppShowcase({ screenshots }: AppShowcaseProps) {
                 </div>
               </div>
 
-              <div className="mock-inspector-section mock-camera-row">
+              <div className="mock-inspector-section mock-camera-row mock-static" aria-hidden="true">
                 <div className="mock-section-title">
-                  <Camera size={12} aria-hidden="true" />
+                  <Camera size={12} />
                   <span>4K Export · 16-bit PNG</span>
                 </div>
               </div>
 
-              <div className="mock-inspector-footer">
+              <div className="mock-inspector-footer mock-static" aria-hidden="true">
                 <span className="mock-btn-secondary">
-                  <ListPlus size={12} aria-hidden="true" />
+                  <ListPlus size={12} />
                   Queue
                 </span>
                 <span className="mock-btn-primary">
-                  <Play size={12} aria-hidden="true" />
+                  <Play size={12} />
                   Render Now
                 </span>
               </div>

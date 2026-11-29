@@ -1,11 +1,33 @@
 :root {
-  /* BrickLink Studio modernized cool-slate & cerulean palette */
+  color-scheme: dark;
+  /* BrickLink Studio modernized cool-slate & cerulean dark palette */
   --bg-chrome: #191c22;
   --bg-chrome-deep: #14171c;
   --bg-panel: #21252d;
   --bg-surface: #2a2f3a;
   --bg-surface-hover: #323846;
   --bg-input: #171a20;
+
+  --topbar-bg: linear-gradient(180deg, #21252d 0%, #1b1f26 100%);
+  --hairline-dark: #12151a;
+  --doc-tab-bg: #252a33;
+  --history-bg: #1c2027;
+  --viewport-bg: radial-gradient(circle at 50% 42%, #2c313b 0%, #22262e 58%, #1b1e25 100%);
+  --viewport-frame-bg: #171a20;
+  --checker-a: #2b303a;
+  --checker-b: #20242c;
+  --hud-bg: rgba(25, 28, 34, 0.84);
+  --empty-card-bg: rgba(33, 37, 45, 0.88);
+  --progress-bg: rgba(25, 28, 34, 0.94);
+  --backdrop-overlay: rgba(12, 14, 18, 0.72);
+  --drop-overlay-bg: rgba(20, 23, 28, 0.78);
+  --drop-card-bg: rgba(33, 37, 45, 0.96);
+  --slider-track: #15181f;
+  --switch-track: #363d4b;
+  --switch-thumb: #d5dce6;
+  --hover-tint: rgba(255, 255, 255, 0.06);
+  --hover-tint-subtle: rgba(255, 255, 255, 0.03);
+  --code-ink: #9ed8f7;
 
   --border-subtle: #2e3440;
   --border-default: #39404f;
@@ -21,14 +43,19 @@
   --accent-pressed: #2c96cc;
   --accent-soft: rgba(62, 174, 230, 0.15);
   --accent-border: rgba(62, 174, 230, 0.48);
+  --accent-text: #8bd8ff;
 
   /* Semantic & BrickLink heritage touches */
   --studio-teal: #2fb380;
   --studio-teal-soft: rgba(47, 179, 128, 0.15);
+  --studio-teal-text: #7ee3b8;
   --studio-yellow: #f4c238;
   --warning-soft: rgba(244, 194, 56, 0.12);
+  --warning-text: #fae094;
+  --info-text: #b5e4fc;
   --danger: #e55353;
   --danger-soft: rgba(229, 83, 83, 0.14);
+  --danger-text: #ffa6a6;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -39,6 +66,63 @@
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
   --focus-ring: 0 0 0 2px rgba(62, 174, 230, 0.42);
+}
+
+/* Full BrickLink Studio Light Mode (matches OS preference or explicit toggle) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-chrome: #eceff4;
+  --bg-chrome-deep: #dfe4ec;
+  --bg-panel: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #edf1f6;
+  --bg-input: #ffffff;
+
+  --topbar-bg: linear-gradient(180deg, #f9fafc 0%, #eceff4 100%);
+  --hairline-dark: #cfd6e2;
+  --doc-tab-bg: #ffffff;
+  --history-bg: #eef1f6;
+  --viewport-bg: radial-gradient(circle at 50% 42%, #eef1f6 0%, #e1e6ee 58%, #d5dce7 100%);
+  --viewport-frame-bg: #e7ebf1;
+  --checker-a: #d8dee8;
+  --checker-b: #f2f4f8;
+  --hud-bg: rgba(255, 255, 255, 0.9);
+  --empty-card-bg: rgba(255, 255, 255, 0.94);
+  --progress-bg: rgba(255, 255, 255, 0.95);
+  --backdrop-overlay: rgba(15, 22, 34, 0.42);
+  --drop-overlay-bg: rgba(236, 239, 244, 0.84);
+  --drop-card-bg: rgba(255, 255, 255, 0.98);
+  --slider-track: #d4dce8;
+  --switch-track: #c4cddb;
+  --switch-thumb: #ffffff;
+  --hover-tint: rgba(17, 24, 39, 0.06);
+  --hover-tint-subtle: rgba(17, 24, 39, 0.03);
+  --code-ink: #0f6ca8;
+
+  --border-subtle: #d8dee9;
+  --border-default: #c4cddb;
+  --border-strong: #a8b4c8;
+
+  --text-primary: #151b26;
+  --text-secondary: #4a5568;
+  --text-muted: #6c788e;
+
+  --accent: #1d96dc;
+  --accent-hover: #1481c2;
+  --accent-pressed: #0e6da6;
+  --accent-soft: rgba(29, 150, 220, 0.12);
+  --accent-border: rgba(29, 150, 220, 0.42);
+  --accent-text: #0f6ca8;
+
+  --studio-teal: #1d9a6c;
+  --studio-teal-soft: rgba(29, 154, 108, 0.13);
+  --studio-teal-text: #13734f;
+  --warning-soft: rgba(230, 165, 16, 0.14);
+  --warning-text: #7c5200;
+  --info-text: #0e5f94;
+  --danger: #d63c3c;
+  --danger-soft: rgba(214, 60, 60, 0.11);
+  --danger-text: #b32626;
 }
 
 * {
@@ -97,9 +181,9 @@ select {
 .topbar {
   height: 50px;
   min-height: 50px;
-  background: linear-gradient(180deg, #21252d 0%, #1b1f26 100%);
-  border-bottom: 1px solid #12151a;
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--hairline-dark);
+  box-shadow: inset 0 -1px 0 var(--hover-tint-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -179,18 +263,18 @@ select {
 }
 
 .tool-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--hover-tint);
   color: var(--text-primary);
 }
 
 .tool-btn:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--hover-tint);
 }
 
 .tool-btn.active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
-  color: #8bd8ff;
+  color: var(--accent-text);
 }
 
 .tool-btn:disabled {
@@ -309,7 +393,7 @@ select {
 .btn-danger {
   background: var(--danger-soft);
   border-color: rgba(229, 83, 83, 0.45);
-  color: #ff9d9d;
+  color: var(--danger-text);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -324,7 +408,7 @@ select {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--hover-tint);
   border-color: transparent;
   color: var(--text-primary);
 }
@@ -349,17 +433,17 @@ select {
 
 .banner-warning {
   background: var(--warning-soft);
-  color: #fae094;
+  color: var(--warning-text);
 }
 
 .banner-info {
   background: var(--accent-soft);
-  color: #b5e4fc;
+  color: var(--info-text);
 }
 
 .banner-error {
   background: var(--danger-soft);
-  color: #ffc1c1;
+  color: var(--danger-text);
 }
 
 /* ============================================================================
@@ -376,7 +460,7 @@ select {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: #23272f;
+  background: var(--bg-chrome-deep);
 }
 
 /* Studio-style Document Tab Strip above viewport */
@@ -384,7 +468,7 @@ select {
   height: 34px;
   min-height: 34px;
   background: var(--bg-chrome);
-  border-bottom: 1px solid #12151a;
+  border-bottom: 1px solid var(--hairline-dark);
   display: flex;
   align-items: stretch;
   justify-content: space-between;
@@ -404,7 +488,7 @@ select {
   align-items: center;
   gap: 8px;
   padding: 0 14px;
-  background: #252a33;
+  background: var(--doc-tab-bg);
   border-right: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-size: 12px;
@@ -442,7 +526,7 @@ select {
 
 .doc-tab-add:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--hover-tint);
 }
 
 .doc-tab-right {
@@ -459,7 +543,7 @@ select {
   color: var(--text-secondary);
   padding: 3px 9px;
   border-radius: var(--radius-xs);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--hover-tint-subtle);
   border: 1px solid var(--border-subtle);
 }
 
@@ -497,9 +581,8 @@ select {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  /* BrickLink Studio signature neutral cool-slate workbench */
-  background:
-    radial-gradient(circle at 50% 42%, #2c313b 0%, #22262e 58%, #1b1e25 100%);
+  /* BrickLink Studio neutral workbench */
+  background: var(--viewport-bg);
 }
 
 /* Subtle drafting-grid texture behind empty state */
@@ -508,7 +591,7 @@ select {
   position: absolute;
   inset: 0;
   background-image:
-    radial-gradient(circle, rgba(160, 170, 185, 0.14) 1.25px, transparent 1.25px);
+    radial-gradient(circle, rgba(130, 145, 168, 0.22) 1.25px, transparent 1.25px);
   background-size: 24px 24px;
   mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
   pointer-events: none;
@@ -521,11 +604,11 @@ select {
   justify-content: center;
   border-radius: 3px;
   overflow: hidden;
-  background: #171a20;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--viewport-frame-bg);
+  border: 1px solid var(--border-subtle);
   box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.48),
-    0 0 0 1px rgba(0, 0, 0, 0.45);
+    0 16px 40px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(0, 0, 0, 0.14);
 }
 
 .viewport-image {
@@ -537,13 +620,13 @@ select {
 
 .viewport-checker {
   background-image:
-    linear-gradient(45deg, #2b303a 25%, transparent 25%),
-    linear-gradient(-45deg, #2b303a 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #2b303a 75%),
-    linear-gradient(-45deg, transparent 75%, #2b303a 75%);
+    linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-  background-color: #20242c;
+  background-color: var(--checker-b);
 }
 
 .viewport-overlay-canvas {
@@ -596,9 +679,9 @@ select {
   gap: 8px;
   padding: 5px 11px;
   border-radius: var(--radius-sm);
-  background: rgba(25, 28, 34, 0.84);
+  background: var(--hud-bg);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border-subtle);
   font-size: 11.5px;
   color: var(--text-secondary);
 }
@@ -632,9 +715,9 @@ select {
   padding: 36px 40px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  background: rgba(33, 37, 45, 0.88);
+  background: var(--empty-card-bg);
   backdrop-filter: blur(8px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22);
   max-width: 440px;
   text-align: center;
 }
@@ -648,7 +731,7 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-hover);
+  color: var(--accent);
 }
 
 .empty-dropzone h2 {
@@ -671,7 +754,7 @@ select {
   border-radius: 4px;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
-  color: #9ed8f7;
+  color: var(--code-ink);
 }
 
 /* Bottom Workbench Status Strip (inspired by Studio's bottom status bar) */
@@ -679,7 +762,7 @@ select {
   height: 25px;
   min-height: 25px;
   background: var(--bg-chrome);
-  border-top: 1px solid #12151a;
+  border-top: 1px solid var(--hairline-dark);
   padding: 0 12px;
   display: flex;
   align-items: center;
@@ -714,7 +797,7 @@ select {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(20, 23, 28, 0.78);
+  background: var(--drop-overlay-bg);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -726,8 +809,8 @@ select {
   padding: 30px 44px;
   border-radius: var(--radius-lg);
   border: 1.5px dashed var(--accent);
-  background: rgba(33, 37, 45, 0.96);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: var(--drop-card-bg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -794,7 +877,7 @@ select {
   bottom: 14px;
   left: 16px;
   right: 16px;
-  background: rgba(25, 28, 34, 0.94);
+  background: var(--progress-bg);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -803,19 +886,19 @@ select {
   flex-direction: column;
   gap: 8px;
   z-index: 8;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
 }
 
 .progress-track {
   height: 5px;
   border-radius: 999px;
-  background: var(--bg-surface);
+  background: var(--slider-track);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2d9cd4, #59c3f6);
+  background: linear-gradient(90deg, var(--accent-pressed), var(--accent-hover));
   transition: width 180ms ease;
 }
 
@@ -825,8 +908,8 @@ select {
 .history-strip {
   height: 88px;
   min-height: 88px;
-  background: #1c2027;
-  border-top: 1px solid #12151a;
+  background: var(--history-bg);
+  border-top: 1px solid var(--hairline-dark);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -919,7 +1002,7 @@ select {
   min-width: 320px;
   max-width: 400px;
   background: var(--bg-panel);
-  border-left: 1px solid #12151a;
+  border-left: 1px solid var(--hairline-dark);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1092,7 +1175,7 @@ select {
   width: 34px;
   height: 19px;
   border-radius: 999px;
-  background: #363d4b;
+  background: var(--switch-track);
   border: 1px solid var(--border-strong);
   transition: background 140ms ease, border-color 140ms ease;
   flex-shrink: 0;
@@ -1114,8 +1197,8 @@ select {
   width: 13px;
   height: 13px;
   border-radius: 999px;
-  background: #d5dce6;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  background: var(--switch-thumb);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   transition: transform 140ms ease, background 140ms ease;
   pointer-events: none;
 }
@@ -1281,7 +1364,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 
 .lighting-card:hover {
   border-color: var(--border-strong);
-  background: #1d2129;
+  background: var(--bg-surface-hover);
 }
 
 .lighting-card.active {
@@ -1357,7 +1440,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 /* Docked Inspector Action Footer */
 .inspector-footer {
   padding: 11px 14px;
-  border-top: 1px solid #12151a;
+  border-top: 1px solid var(--hairline-dark);
   background: var(--bg-chrome);
   display: grid;
   grid-template-columns: 1fr 1.25fr;
@@ -1374,7 +1457,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(12, 14, 18, 0.72);
+  background: var(--backdrop-overlay);
   backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
@@ -1392,7 +1475,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
 }
 
 .modal-header {
@@ -1415,7 +1498,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 .queue-drawer {
   width: 310px;
   background: var(--bg-panel);
-  border-left: 1px solid #12151a;
+  border-left: 1px solid var(--hairline-dark);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1442,7 +1525,7 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 
 .queue-item.running {
   border-color: var(--accent-border);
-  background: rgba(62, 174, 230, 0.08);
+  background: var(--accent-soft);
 }
 
 .status-pill {
@@ -1454,24 +1537,24 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
 }
 
 .status-pending {
-  background: rgba(160, 170, 185, 0.14);
+  background: rgba(160, 170, 185, 0.16);
   color: var(--text-secondary);
 }
 
 .status-running {
   background: var(--accent-soft);
-  color: #88d8ff;
+  color: var(--accent-text);
 }
 
 .status-completed {
   background: var(--studio-teal-soft);
-  color: #7ee3b8;
+  color: var(--studio-teal-text);
 }
 
 .status-failed,
 .status-cancelled {
   background: var(--danger-soft);
-  color: #ffa6a6;
+  color: var(--danger-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,6 +11,7 @@ import {
 import { AppShowcase } from "./AppShowcase";
 import { FeatureVisual } from "./FeatureVisuals";
 import { DownloadSection, HeroDownloadActions } from "./DownloadSection";
+import { ThemeToggle } from "./ThemeToggle";
 import {
   CONTRAST_SECTION,
   FAQ_SECTION,
@@ -58,10 +59,13 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
             </a>
           </nav>
 
-          <a href="#download" className="btn btn-primary btn-sm header-download-btn">
-            <Download size={14} aria-hidden="true" />
-            <span>{activeRelease.ctaLabel}</span>
-          </a>
+          <div className="header-actions">
+            <ThemeToggle />
+            <a href="#download" className="btn btn-primary btn-sm header-download-btn">
+              <Download size={14} aria-hidden="true" />
+              <span>{activeRelease.ctaLabel}</span>
+            </a>
+          </div>
         </div>
       </header>
 
