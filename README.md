@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="./src-tauri/icons/icon.png" width="72" height="72" alt="Studio Booth app icon" />
+</p>
+
 # Studio Booth
 
 A cross-platform (macOS, Windows, Linux) desktop companion application for staging, lighting, and photorealistically rendering BrickLink Studio models (`.io`, `.ldr`, `.mpd`) using GPU-accelerated **Blender Cycles** (**Metal**, **OptiX**, **CUDA**, **HIP / HIP-RT**, **oneAPI**, and **CPU**).

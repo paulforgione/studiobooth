@@ -74,16 +74,43 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      - name: Configure macOS code signing (when secrets are provided)
+        if: matrix.platform == 'macos-latest'
+        env:
+          RAW_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          RAW_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          RAW_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          RAW_APPLE_ID: ${{ secrets.APPLE_ID }}
+          RAW_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          RAW_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$RAW_APPLE_CERTIFICATE" ]; then
+            {
+              echo "APPLE_CERTIFICATE<<EOF_CERT"
+              printf '%s\n' "$RAW_APPLE_CERTIFICATE"
+              echo "EOF_CERT"
+            } >> "$GITHUB_ENV"
+            echo "APPLE_CERTIFICATE_PASSWORD=$RAW_APPLE_CERTIFICATE_PASSWORD" >> "$GITHUB_ENV"
+            if [ -n "$RAW_APPLE_SIGNING_IDENTITY" ]; then
+              echo "APPLE_SIGNING_IDENTITY=$RAW_APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+            fi
+            if [ -n "$RAW_APPLE_ID" ]; then
+              echo "APPLE_ID=$RAW_APPLE_ID" >> "$GITHUB_ENV"
+            fi
+            if [ -n "$RAW_APPLE_PASSWORD" ]; then
+              echo "APPLE_PASSWORD=$RAW_APPLE_PASSWORD" >> "$GITHUB_ENV"
+            fi
+            if [ -n "$RAW_APPLE_TEAM_ID" ]; then
+              echo "APPLE_TEAM_ID=$RAW_APPLE_TEAM_ID" >> "$GITHUB_ENV"
+            fi
+          else
+            echo "No APPLE_CERTIFICATE secret configured — building unsigned/ad-hoc macOS DMG."
+          fi
+
       - name: Build Tauri bundle
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           args: ${{ matrix.args }}
 

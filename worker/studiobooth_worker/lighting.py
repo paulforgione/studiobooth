@@ -176,25 +176,35 @@ def apply_lighting(
         return
 
     # 2. Built-in procedural Nishita skies (Warm Dawn & Outdoor Piazza)
+    # Physical Nishita solar irradiance is ~10-20x brighter than standard Cycles studio lights;
+    # scale world strength and sun_intensity to match tabletop AgX exposure at 1.0x.
     if preset_id in ("warm_dawn", "outdoor_piazza"):
         sky = nodes.new("ShaderNodeTexSky")
         sky.location = (-120, 120)
         sky.sky_type = "NISHITA"
         sky.sun_disc = True
         if preset_id == "warm_dawn":
-            sky.sun_elevation = math.radians(11.0)
-            sky.sun_rotation = rot_rad + math.radians(38.0)
+            sky.sun_elevation = math.radians(18.0)
+            sky.sun_rotation = rot_rad + math.radians(225.0)
+            if hasattr(sky, "sun_size"):
+                sky.sun_size = math.radians(2.4)
+            if hasattr(sky, "sun_intensity"):
+                sky.sun_intensity = 0.85
             sky.air_density = 1.8
-            sky.dust_density = 2.2
+            sky.dust_density = 2.0
             sky.ozone_density = 1.2
-            env_bg.inputs["Strength"].default_value = max(0.05, exposure * 0.45)
+            env_bg.inputs["Strength"].default_value = max(0.005, exposure * 0.16)
         else:
-            sky.sun_elevation = math.radians(48.0)
-            sky.sun_rotation = rot_rad + math.radians(125.0)
+            sky.sun_elevation = math.radians(44.0)
+            sky.sun_rotation = rot_rad + math.radians(200.0)
+            if hasattr(sky, "sun_size"):
+                sky.sun_size = math.radians(1.8)
+            if hasattr(sky, "sun_intensity"):
+                sky.sun_intensity = 0.65
             sky.air_density = 1.0
             sky.dust_density = 0.7
             sky.ozone_density = 1.0
-            env_bg.inputs["Strength"].default_value = max(0.05, exposure * 0.35)
+            env_bg.inputs["Strength"].default_value = max(0.005, exposure * 0.068)
         links.new(sky.outputs["Color"], env_bg.inputs["Color"])
         return
 

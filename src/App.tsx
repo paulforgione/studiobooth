@@ -329,12 +329,14 @@ export const App: React.FC = () => {
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
+            <img
+              className="brand-icon"
+              src="/brand-icon.png"
+              alt=""
+              width={30}
+              height={30}
+              draggable={false}
+            />
             <div className="brand-text">
               <span className="brand-title">Studio Booth</span>
               <span className="brand-subtitle">Cycles Renderer</span>
