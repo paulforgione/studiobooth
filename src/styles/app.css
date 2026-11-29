@@ -574,6 +574,10 @@ select {
   cursor: grabbing;
 }
 
+.viewport-overlay-canvas.panning {
+  cursor: move;
+}
+
 .viewport-overlay-canvas.dof-pick {
   cursor: crosshair;
 }

@@ -316,7 +316,15 @@ export const App: React.FC = () => {
   const isQueueRendering = store.queue.active_job_id !== null;
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      onContextMenu={(e) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+        }
+      }}
+    >
       {/* Studio Command Toolbar */}
       <header className="topbar">
         <div className="topbar-left">

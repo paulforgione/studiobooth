@@ -168,11 +168,16 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     lastX: number;
     lastY: number;
     moved: boolean;
-  }>({ active: false, mode: "orbit", lastX: 0, lastY: 0, moved: false });
+    pointerId: number | null;
+  }>({ active: false, mode: "orbit", lastX: 0, lastY: 0, moved: false, pointerId: null });
   const [isDragging, setIsDragging] = useState(false);
+  const [dragMode, setDragMode] = useState<"orbit" | "pan">("orbit");
   const [wipePercent, setWipePercent] = useState(50);
   const draggingWipeRef = useRef(false);
   const wheelEndTimerRef = useRef<number | null>(null);
+  const frameSizeRef = useRef({ w: 960, h: 540 });
+  const onCameraChangeRef = useRef(onCameraChange);
+  onCameraChangeRef.current = onCameraChange;
 
   useEffect(() => {
     return () => {
@@ -210,6 +215,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     frameH = availH;
     frameW = frameH * outputAspect;
   }
+  frameSizeRef.current = { w: Math.max(1, frameW), h: Math.max(1, frameH) };
 
   // Draw crisp 60fps per-piece 3D brick wireframe geometry (from ldr_tools Type 2 edges) while dragging
   useEffect(() => {
@@ -302,37 +308,12 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
     }
   }, [isDragging, model, stage.camera, wireframeSegments, frameW, frameH]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!model || isQueueRendering) return;
-    if (dofPickMode) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const u = (e.clientX - rect.left) / Math.max(1, rect.width);
-      const v = (e.clientY - rect.top) / Math.max(1, rect.height);
-      onRaycastFocus(u, v);
-      setDofPickMode(false);
-      return;
-    }
-    if (wheelEndTimerRef.current) {
-      window.clearTimeout(wheelEndTimerRef.current);
-      wheelEndTimerRef.current = null;
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStateRef.current = {
-      active: true,
-      mode: e.shiftKey || e.button === 1 ? "pan" : "orbit",
-      lastX: e.clientX,
-      lastY: e.clientY,
-      moved: false,
-    };
-    setIsDragging(true);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const applyDragMove = (clientX: number, clientY: number) => {
     if (!dragStateRef.current.active) return;
-    const dx = e.clientX - dragStateRef.current.lastX;
-    const dy = e.clientY - dragStateRef.current.lastY;
-    dragStateRef.current.lastX = e.clientX;
-    dragStateRef.current.lastY = e.clientY;
+    const dx = clientX - dragStateRef.current.lastX;
+    const dy = clientY - dragStateRef.current.lastY;
+    dragStateRef.current.lastX = clientX;
+    dragStateRef.current.lastY = clientY;
     if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
       dragStateRef.current.moved = true;
     }
@@ -350,10 +331,11 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           },
         };
       }
-      const panScale = prev.camera.distance * 0.0018;
-      const az = (prev.camera.azimuth_deg * Math.PI) / 180;
-      const rightX = -Math.sin(az);
-      const rightY = Math.cos(az);
+      // Screen-aligned camera pan using exact Blender camera basis (tracks 1:1 under cursor)
+      const basis = buildCameraBasis(prev.camera, frameSizeRef.current.w, frameSizeRef.current.h);
+      const worldPerPx = prev.camera.orthographic
+        ? 1 / Math.max(1e-4, basis.orthoPxPerMeter)
+        : prev.camera.distance / Math.max(1, basis.focalPx);
       return {
         ...prev,
         camera: {
@@ -361,24 +343,93 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           preset_id: "custom",
           auto_fit: false,
           target: [
-            prev.camera.target[0] - dx * panScale * rightX,
-            prev.camera.target[1] - dx * panScale * rightY,
-            prev.camera.target[2] + dy * panScale,
+            prev.camera.target[0] + (-dx * basis.rx + dy * basis.ux) * worldPerPx,
+            prev.camera.target[1] + (-dx * basis.ry + dy * basis.uy) * worldPerPx,
+            prev.camera.target[2] + (-dx * basis.rz + dy * basis.uz) * worldPerPx,
           ],
         },
       };
     });
   };
 
-  const handlePointerUp = () => {
+  const finishDrag = () => {
     if (!dragStateRef.current.active) return;
     const didMove = dragStateRef.current.moved;
     dragStateRef.current.active = false;
     dragStateRef.current.moved = false;
+    dragStateRef.current.pointerId = null;
     setIsDragging(false);
     if (didMove) {
-      onCameraChange(false);
+      onCameraChangeRef.current(false);
     }
+  };
+
+  // Window-level listeners ensure right-click / two-finger click-and-hold drags on macOS WKWebView
+  // stay rock-steady even outside the canvas bounds or when button 2 isn't pointer-captured.
+  useEffect(() => {
+    const onWinPointerMove = (e: PointerEvent) => {
+      if (!dragStateRef.current.active) return;
+      if (e.buttons === 0) {
+        finishDrag();
+        return;
+      }
+      applyDragMove(e.clientX, e.clientY);
+    };
+    const onWinPointerUp = () => finishDrag();
+    window.addEventListener("pointermove", onWinPointerMove);
+    window.addEventListener("pointerup", onWinPointerUp);
+    window.addEventListener("pointercancel", onWinPointerUp);
+    window.addEventListener("blur", onWinPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onWinPointerMove);
+      window.removeEventListener("pointerup", onWinPointerUp);
+      window.removeEventListener("pointercancel", onWinPointerUp);
+      window.removeEventListener("blur", onWinPointerUp);
+    };
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!model || isQueueRendering) return;
+    if (e.button === 1 || e.button === 2) {
+      e.preventDefault();
+    }
+    if (dofPickMode && e.button === 0 && !e.ctrlKey && !e.shiftKey) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const u = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const v = (e.clientY - rect.top) / Math.max(1, rect.height);
+      onRaycastFocus(u, v);
+      setDofPickMode(false);
+      return;
+    }
+    if (wheelEndTimerRef.current) {
+      window.clearTimeout(wheelEndTimerRef.current);
+      wheelEndTimerRef.current = null;
+    }
+    if (e.button === 0) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Fallback handled by window pointer listeners
+      }
+    }
+    const mode: "orbit" | "pan" =
+      e.button === 2 || e.button === 1 || e.shiftKey || (e.ctrlKey && e.button === 0)
+        ? "pan"
+        : "orbit";
+    dragStateRef.current = {
+      active: true,
+      mode,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+      pointerId: e.pointerId,
+    };
+    setDragMode(mode);
+    setIsDragging(true);
+  };
+
+  const handlePointerUp = () => {
+    finishDrag();
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -636,14 +687,16 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
             )}
             <canvas
               ref={canvasRef}
-              className={`viewport-overlay-canvas ${isDragging ? "dragging" : ""} ${
-                dofPickMode ? "dof-pick" : ""
-              }`}
+              className={`viewport-overlay-canvas ${
+                isDragging ? (dragMode === "pan" ? "panning" : "dragging") : ""
+              } ${dofPickMode ? "dof-pick" : ""}`}
               onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              onLostPointerCapture={handlePointerUp}
+              onContextMenu={(e) => e.preventDefault()}
+              onMouseDown={(e) => {
+                if (e.button === 1 || e.button === 2) e.preventDefault();
+              }}
               onWheel={handleWheel}
             />
             {dofReticle && stage.camera.dof_enabled && (
@@ -712,7 +765,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
         </div>
         <div className="statusbar-group">
           <span>Drag: Orbit</span>
-          <span>Shift + Drag: Pan</span>
+          <span>2-Finger / Right-Drag: Pan</span>
           <span>Scroll: Zoom</span>
         </div>
       </div>
