@@ -352,7 +352,7 @@ class LegoShaderFactory:
         # --- Cycles Bevel Node + Subtle Scratch Micro-Bump ---
         bevel = nodes.new("ShaderNodeBevel")
         bevel.name = "SB_Bevel"
-        bevel.samples = 4
+        bevel.samples = 2
         bevel.location = (120, -420)
         bevel.inputs["Radius"].default_value = self.realism.bevel_radius_meters
 

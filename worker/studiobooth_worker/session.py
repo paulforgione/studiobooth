@@ -245,6 +245,8 @@ class WorkerSession:
         self.scene.render.resolution_percentage = 100
         self.scene.cycles.samples = samples
         self.scene.cycles.use_denoising = use_denoising
+        if hasattr(self.scene.cycles, "use_auto_tile"):
+            self.scene.cycles.use_auto_tile = False
         self.scene.cycles.max_bounces = max_bounces
         self.scene.cycles.transmission_bounces = max(8, max_bounces)
         self.scene.cycles.transparent_max_bounces = max(8, max_bounces)
@@ -333,6 +335,19 @@ class WorkerSession:
         self.scene.cycles.transmission_bounces = 12
         self.scene.cycles.transparent_max_bounces = 12
 
+        # Tile high-res GPU final renders (especially Apple Silicon Metal) so each command buffer
+        # completes well under the macOS GPU watchdog timeout even on 12-bounce trans close-ups.
+        pixels = self.scene.render.resolution_x * self.scene.render.resolution_y
+        if hasattr(self.scene.cycles, "use_auto_tile"):
+            if self.active_compute.get("backend") == "METAL" and pixels >= 640 * 360:
+                self.scene.cycles.use_auto_tile = True
+                self.scene.cycles.tile_size = 512
+            elif pixels >= 2560 * 1440:
+                self.scene.cycles.use_auto_tile = True
+                self.scene.cycles.tile_size = 1024
+            else:
+                self.scene.cycles.use_auto_tile = False
+
         expected_outputs = configure_output_and_compositor(
             self.bpy,
             self.scene,
@@ -348,13 +363,35 @@ class WorkerSession:
                 "phase": f"Rendering ({samples} samples on {self.active_compute['backend']})...",
                 "sample": 0,
                 "total_samples": samples,
-                "percent": 15,
+                "percent": 10,
             },
             req_id=req_id,
         )
 
         t0 = time.monotonic()
-        self.bpy.ops.render.render(write_still=True)
+        try:
+            self.bpy.ops.render.render(write_still=True)
+        except RuntimeError as exc:
+            err_lower = str(exc).lower()
+            if (
+                "command buffer" in err_lower or "gpu hang" in err_lower
+            ) and hasattr(self.scene.cycles, "use_auto_tile"):
+                # Retry cleanly with smaller 256px tiles if a heavy close-up tripped GPU watchdog
+                self.scene.cycles.use_auto_tile = True
+                self.scene.cycles.tile_size = 256
+                emit_event(
+                    "progress",
+                    {
+                        "phase": f"Retrying with smaller GPU tiles ({samples} spp)...",
+                        "sample": 0,
+                        "total_samples": samples,
+                        "percent": 12,
+                    },
+                    req_id=req_id,
+                )
+                self.bpy.ops.render.render(write_still=True)
+            else:
+                raise
         elapsed_s = round(time.monotonic() - t0, 2)
 
         if out_cfg.get("export_png_layers"):

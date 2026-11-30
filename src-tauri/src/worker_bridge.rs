@@ -272,8 +272,9 @@ fn prune_old_preview_frames(map: &mut HashMap<String, PathBuf>, latest_seq: u64,
     });
 }
 
-/// Parse Blender Cycles stdout sample lines like:
+/// Parse Blender Cycles stdout sample lines (both single-tile and tiled renders), e.g.:
 /// `Fra:1 Mem:90M | Time:00:05.1 | Remaining:00:12.4 | ... | Sample 32/128`
+/// `Fra:1 Mem:90M | Time:00:05.1 | Remaining:00:12.4 | ... | Rendered 2/12 Tiles, Sample 64/256`
 fn parse_blender_sample_progress(line: &str) -> Option<Value> {
     if !line.contains("Sample ") {
         return None;
@@ -291,9 +292,31 @@ fn parse_blender_sample_progress(line: &str) -> Option<Value> {
         .nth(1)
         .and_then(|s| s.split('|').next())
         .map(|s| s.trim().to_string());
-    let percent = ((cur as f64 / total as f64) * 85.0 + 10.0).min(98.0) as u32;
+
+    // When Cycles tiles a high-res render (e.g. 512px tiles on Apple Metal), combine tile index
+    // and sample index into one smooth monotonic percentage across the whole frame.
+    let mut tile_label: Option<String> = None;
+    let progress_ratio = if let Some(tile_part) = line.split("Rendered ").nth(1) {
+        let tile_frac = tile_part.split_whitespace().next().unwrap_or("");
+        let mut tnums = tile_frac.split('/');
+        match (
+            tnums.next().and_then(|s| s.parse::<u32>().ok()),
+            tnums.next().and_then(|s| s.parse::<u32>().ok()),
+        ) {
+            (Some(done_tiles), Some(total_tiles)) if total_tiles > 0 => {
+                let active_tile = (done_tiles + 1).min(total_tiles);
+                tile_label = Some(format!("Tile {}/{} · ", active_tile, total_tiles));
+                ((done_tiles as f64 + (cur as f64 / total as f64)) / total_tiles as f64).min(1.0)
+            }
+            _ => cur as f64 / total as f64,
+        }
+    } else {
+        cur as f64 / total as f64
+    };
+
+    let percent = (progress_ratio * 86.0 + 10.0).min(98.0) as u32;
     Some(json!({
-        "phase": format!("Rendering Sample {} of {}...", cur, total),
+        "phase": format!("{}Sample {} of {}...", tile_label.unwrap_or_default(), cur, total),
         "sample": cur,
         "total_samples": total,
         "percent": percent,
@@ -328,5 +351,12 @@ mod tests {
         assert_eq!(parsed["sample"], 32);
         assert_eq!(parsed["total_samples"], 128);
         assert_eq!(parsed["remaining"], "00:09.6");
+
+        let tiled = "Fra:1 Mem:85M | Time:00:06.2 | Remaining:00:14.0 | Scene | Rendered 3/12 Tiles, Sample 128/256";
+        let parsed_t = parse_blender_sample_progress(tiled).expect("should parse tiled sample line");
+        assert_eq!(parsed_t["sample"], 128);
+        assert_eq!(parsed_t["total_samples"], 256);
+        assert!(parsed_t["phase"].as_str().unwrap().contains("Tile 4/12"));
+        assert!(parsed_t["percent"].as_u64().unwrap() >= 30 && parsed_t["percent"].as_u64().unwrap() <= 40);
     }
 }

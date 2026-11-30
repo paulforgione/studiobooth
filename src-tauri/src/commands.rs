@@ -511,11 +511,17 @@ pub async fn start_queue(app: AppHandle, state: State<'_, AppState>) -> Result<(
                     } else {
                         RenderJobStatus::Failed
                     };
-                    slot.error = Some(err_msg);
+                    slot.error = Some(err_msg.clone());
                 }
                 if was_cancel {
                     q.paused = true;
+                } else {
+                    let _ = app.emit("worker_error", json!({ "message": err_msg }));
                 }
+                let _ = app.emit(
+                    "worker_progress",
+                    json!({ "phase": if was_cancel { "Cancelled" } else { "Failed" }, "percent": 100 }),
+                );
             }
         }
         q.active_job_id = None;
@@ -552,6 +558,7 @@ pub fn cancel_active_render(state: State<'_, AppState>, app: AppHandle) -> Resul
     let mut worker = state.worker.lock().unwrap();
     worker.kill_immediately();
     worker.gpu_owner = GpuSlotOwner::Preview;
+    let _ = app.emit("worker_progress", json!({ "phase": "Cancelled", "percent": 100 }));
     Ok(())
 }
 
