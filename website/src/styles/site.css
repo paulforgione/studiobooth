@@ -2114,6 +2114,23 @@ input {
   color: var(--ink-secondary);
 }
 
+.footer-credit {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.footer-credit a {
+  color: var(--ink-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.15s ease;
+}
+
+.footer-credit a:hover {
+  color: var(--accent);
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;

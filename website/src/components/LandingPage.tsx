@@ -254,6 +254,13 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
                 <span className="site-brand-name">{SITE_META.name}</span>
               </div>
               <p className="footer-tagline">{FOOTER_COPY.tagline}</p>
+              <p className="footer-credit">
+                Another{" "}
+                <a href="https://forgi.one" target="_blank" rel="noopener noreferrer">
+                  forgi.one
+                </a>{" "}
+                project.
+              </p>
             </div>
 
             <div className="footer-links">
