@@ -37,65 +37,65 @@ export const SITE_META = {
   name: "Studio Booth",
   domain: "studiobooth.app",
   url: "https://studiobooth.app",
-  title: "Studio Booth — Photorealistic renders for BrickLink Studio builds",
+  title: "Studio Booth — Faster, live GPU rendering for BrickLink Studio MOCs",
   description:
-    "Drop in a BrickLink Studio .io file, frame and light it live, and export photorealistic brick photography on Mac, Windows, and Linux. Free and open source.",
+    "Skip BrickLink Studio's blind, slow Eyesight renders. Drop in your .io file, light and frame live on your GPU, and export crisp MOC photography. Free & open source.",
 };
 
 export const HERO_COPY = {
-  headline: "Your BrickLink Studio builds, photographed like real bricks.",
+  headline: "Stop waiting on BrickLink Studio renders.",
   subhead:
-    "Drop in an .io file, frame and light it live, and export tabletop-grade renders—without waiting blind or learning 3D software.",
+    "Drop in your .io MOC, see lighting and focus live on your GPU, and export crisp tabletop renders in a fraction of the time—without touching Blender.",
   githubCta: "View on GitHub",
-  freeNote: "Free & open source · macOS, Windows, and Linux",
+  freeNote: "Free & open source · macOS, Windows & Linux",
   iosBanner: "Browsing on iPhone or iPad — showing Studio Booth for Mac.",
-  androidPrompt: "Choose the computer you build on:",
+  androidPrompt: "Choose your desktop OS:",
   copyLinkLabel: "Copy link for your computer",
   copiedLinkLabel: "Link copied",
 };
 
 export const PLATFORM_COPY: Record<DesktopPlatform, PlatformCopy> = {
   mac: {
-    windowTitle: "Studio Booth — Galactic_Explorer.io",
-    gpuStatus: "Apple Silicon GPU",
+    windowTitle: "Studio Booth — Blacksmith.io",
+    gpuStatus: "Apple Silicon Metal",
     openShortcut: "⌘O",
-    hardwareNote: "Built for Apple Silicon Macs — uses your Mac’s GPU automatically.",
+    hardwareNote: "Native Apple Silicon — renders directly on your Mac GPU.",
     secondaryLabel: "macOS 13+ · Free & open source",
   },
   windows: {
-    windowTitle: "Studio Booth — Galactic_Explorer.io",
-    gpuStatus: "RTX Graphics Ready",
+    windowTitle: "Studio Booth — Blacksmith.io",
+    gpuStatus: "RTX OptiX Ready",
     openShortcut: "Ctrl+O",
-    hardwareNote: "Built for Windows 10 & 11 — uses your NVIDIA, AMD, or Intel GPU automatically.",
+    hardwareNote: "Windows 10 & 11 — uses your NVIDIA, AMD, or Intel GPU.",
     secondaryLabel: "64-bit Windows · Free & open source",
   },
   linux: {
-    windowTitle: "Galactic_Explorer.io — Studio Booth",
+    windowTitle: "Blacksmith.io — Studio Booth",
     gpuStatus: "GPU Accelerated",
     openShortcut: "Ctrl+O",
-    hardwareNote: "Native Linux desktop app — uses your NVIDIA, AMD, or Intel GPU automatically.",
+    hardwareNote: "Native Linux — uses your NVIDIA, AMD, or Intel GPU.",
     secondaryLabel: "AppImage & .deb · Free & open source",
   },
 };
 
 export const CONTRAST_SECTION = {
-  heading: "Built for the parts of rendering that waste your evening.",
-  lead: "You already did the hard work designing the build. Taking great photos of it shouldn’t be the bottleneck.",
+  heading: "Built to replace the worst part of BrickLink Studio.",
+  lead: "Studio is great for building MOCs. Its built-in Eyesight renderer isn’t.",
   items: [
     {
-      problem: "Rendering blind",
-      headline: "Stop waiting 20 minutes to spot a bad shadow.",
-      body: "Traditional renders force you to guess your camera angle and lighting, hit go, and hope. Studio Booth updates real light, reflections, and focus live while you stage—so you know the shot works before you export.",
+      problem: "Studio Eyesight renders blind",
+      headline: "See the real shot before you hit Render.",
+      body: "In Studio, you guess your angle, light, and DOF—then wait 20 minutes to find a blown-out highlight or floating brick. Studio Booth updates real GPU lighting and focus live while you frame.",
     },
     {
-      problem: "The 3D software detour",
-      headline: "Studio photography without the Blender rabbit hole.",
-      body: "You shouldn’t have to wrestle with import add-ons, shader graphs, or broken scale settings just to show off a MOC. Open your model, pick a lighting setup, adjust a few tactile sliders, and render.",
+      problem: "Eyesight crawls on big MOCs",
+      headline: "Full GPU speed, zero Blender setup.",
+      body: "Studio’s renderer bottlenecks modern GPUs and chokes on large builds. Studio Booth runs Cycles straight on Metal, OptiX, or HIP—without fighting LDraw add-ons, broken scale, or node graphs.",
     },
     {
-      problem: "Broken custom builds",
-      headline: "Keep your decals, cameras, and rare parts intact.",
-      body: "Printed tiles, custom stickers, saved BrickLink Studio camera angles, and third-party part packs come straight across. Spend your time framing the build—not hunting for missing pieces.",
+      problem: "One brick tweak resets everything",
+      headline: "Edit in Studio. Reload in one click.",
+      body: "Spot a crooked tile mid-render? Fix it in Studio, hit Save, and Studio Booth flags changes detected—reloading your bricks while keeping your camera, lights, and backdrop locked.",
     },
   ] satisfies ContrastItem[],
 };
@@ -103,111 +103,110 @@ export const CONTRAST_SECTION = {
 export const FEATURE_CHAPTERS: FeatureChapter[] = [
   {
     id: "live-stage",
-    headline: "Frame it, light it, see it—before you commit.",
-    body: "Orbit your model smoothly, rotate studio softboxes or natural daylight around every slope, and watch shadows settle live in the viewport. When you want crisp macro focus, click the exact brick you want sharp and let the rest softly fall away.",
+    headline: "Frame, light, and rack focus live.",
+    body: "Orbit with the same trackpad controls as Studio, spin studio lights around your MOC, and click any brick to lock sharp Depth of Field.",
     bullets: [
-      "Rotate lighting and dial exposure with live visual feedback",
-      "Jump straight to camera angles you already saved in BrickLink Studio",
-      "Click any brick to lock sharp Depth of Field right where eyes should land",
+      "Live GPU preview—no blind test renders",
+      "Imports your saved BrickLink Studio camera views",
+      "Click-to-focus DOF right on the minifig or detail you want sharp",
     ],
     visualKind: "live-stage",
   },
   {
     id: "brick-realism",
-    headline: "Plastic that looks built, not simulated.",
-    body: "CGI brick renders give themselves away when every piece looks impossibly smooth and identical. Studio Booth restores the subtle cues of real tabletop photography—molded stud logos, crisp seams, faint piece-to-piece color variation, and optional light wear.",
+    headline: "Real ABS plastic, trans colors, and luminous parts.",
+    body: "Studio Booth nails molded LEGO stud logos, subtle bevel seams, crisp trans/translucent polycarbonate, GITD glow, and optional micro-wear.",
     bullets: [
-      "Molded stud logos and beveled brick seams that catch studio highlights",
-      "Subtle piece-to-piece color variation like real injection-molded plastic",
-      "Dial in micro-scratches and faint smudges for unmistakable close-up realism",
+      "Molded stud logos & beveled brick seams",
+      "Accurate Trans, Translucent, Pearl, Chrome, and Glow-in-the-Dark finishes",
+      "Subtle per-brick color variation, smudges, and micro-scratches",
     ],
     visualKind: "brick-realism",
   },
   {
     id: "studio-companion",
-    headline: "Spot a stray brick? Fix it without starting over.",
-    body: "Studio Booth sits cleanly beside BrickLink Studio and never touches your source files. Catch a misplaced plate mid-shoot, fix it in Studio, hit Save, and reload in one click—your camera, lights, and backdrop stay locked right where you left them.",
+    headline: "Built to sit right beside BrickLink Studio.",
+    body: "Your .io files stay read-only. Move a brick in Studio, save, and reload in Studio Booth without losing your camera or lighting.",
     bullets: [
-      "Drag and drop .io, .ldr, or .mpd files directly—no manual export step",
-      "Import .zip custom part packs or link local folders for community libraries",
-      "One-click reload keeps your entire Stage intact after edits in Studio",
+      "Drop .io, .ldr, or .mpd files directly—no export step",
+      "PartDesigner prints, custom decals, and .zip part packs work out of the box",
+      "Instant “Changes detected” reload keeps your whole stage intact",
     ],
     visualKind: "studio-companion",
   },
   {
     id: "batch-export",
-    headline: "Shoot an entire listing in one sitting.",
-    body: "Stack up your hero angle, rear view, close-up detail, and transparent cutout in the Render Queue, then walk away. Compare renders side by side with a split-screen wipe, save your signature lighting as a Stage Preset, and export clean layers for covers and instructions.",
+    headline: "Queue every Rebrickable angle in one go.",
+    body: "Stack hero shots, detail macros, and transparent cutouts in the Render Queue, compare looks with an A/B wipe, and export clean layers.",
     bullets: [
-      "Queue multiple angles and models so you never babysit renders one by one",
-      "Compare lighting or finish tweaks with an instant A/B split-screen wipe",
-      "Export transparent backgrounds with natural floor shadows or Photoshop-ready layers",
+      "Batch-queue multiple views and MOCs overnight or while you build",
+      "Side-by-side A/B wipe to compare lighting setups",
+      "Transparent PNG cutouts with floor shadows for covers & instructions",
     ],
     visualKind: "batch-export",
   },
 ];
 
 export const WORKFLOW_SECTION = {
-  heading: "From .io file to finished photo in three steps.",
+  heading: "Three steps. No Blender rabbit hole.",
   steps: [
     {
       step: "1",
-      title: "Drop your build in",
-      body: "Drag any BrickLink Studio .io, .ldr, or .mpd file into Studio Booth. Your parts, decals, and saved cameras appear ready to shoot.",
+      title: "Drop your .io file",
+      body: "Drag in any BrickLink Studio model. Decals, custom parts, and saved cameras come straight across.",
     },
     {
       step: "2",
-      title: "Light and frame live",
-      body: "Pick a built-in studio setup or your own HDRI, orbit to the best angle, click a brick to focus, and choose a backdrop or transparent floor.",
+      title: "Light & frame live",
+      body: "Pick a studio lighting preset or HDRI, orbit smoothly, and click any brick to focus.",
     },
     {
       step: "3",
-      title: "Export one shot—or ten",
-      body: "Render a crisp 4K hero image right now, or queue every angle for Rebrickable, instructions, and social posts and come back to finished files.",
+      title: "Render—or queue ten",
+      body: "Export a 4K hero shot fast, or queue every angle for Rebrickable, Instagram, and instructions.",
     },
   ] satisfies WorkflowStep[],
 };
 
 export const DOWNLOAD_SECTION = {
-  heading: "Ready for your next build.",
-  subhead:
-    "Download Studio Booth free for your desktop. No accounts, no subscriptions, and no watermarks.",
+  heading: "Render your next MOC faster.",
+  subhead: "Free, open source, and local on your GPU. No accounts or watermarks.",
   otherPlatformsLabel: "All desktop downloads",
 };
 
 export const FAQ_SECTION = {
-  heading: "Questions builders ask first.",
+  heading: "Quick answers for builders.",
   items: [
     {
-      question: "Is Studio Booth really free?",
+      question: "How is this better than BrickLink Studio’s built-in renderer?",
       answer:
-        "Yes. Studio Booth is free and open source under the GPLv3 license. There are no paid tiers, no render credits, and no watermarks on your images.",
+        "Eyesight makes you guess lighting and framing, then wait blind on a slow render. Studio Booth gives you a live GPU preview, click-to-focus DOF, accurate trans/luminous materials, and one-click reload when you tweak bricks in Studio.",
     },
     {
-      question: "Do I need to install or know Blender?",
+      question: "Do I have to learn or set up Blender?",
       answer:
-        "No. If Blender is already on your computer, Studio Booth detects and uses it automatically behind the scenes. If not, Studio Booth offers a one-click download the first time you open it—and you never have to learn Blender’s interface.",
+        "No. Studio Booth uses Blender Cycles silently under the hood (auto-detected or one-click installed) so you get real GPU raytracing with zero 3D software learning curve.",
     },
     {
-      question: "Will it edit or overwrite my BrickLink Studio files?",
+      question: "Do PartDesigner decals, custom packs, and Studio cameras work?",
       answer:
-        "Never. Your .io, .ldr, and .mpd files stay strictly read-only. Edit your model in BrickLink Studio whenever you like, save, and click Reload in Studio Booth without losing your camera or lighting.",
+        "Yes. Printed tiles, custom stickers inside your .io file, saved Studio cameras, and third-party .zip part packs (like Fabuland or Bionicle) load directly.",
     },
     {
-      question: "Do custom part packs, stickers, and printed tiles work?",
+      question: "Will it overwrite my BrickLink Studio .io files?",
       answer:
-        "Yes. Printed parts and decals stored inside your .io model come through automatically. For third-party libraries like Fabuland or Bionicle, drop in a .zip pack or link a folder once in Settings.",
+        "Never. Your models stay strictly read-only. Edit and save in Studio anytime, then click Reload in Studio Booth without losing your stage.",
     },
     {
-      question: "Will it actually use my graphics card?",
+      question: "Is it really free?",
       answer:
-        "Yes. Studio Booth automatically picks the fastest graphics acceleration available on your Mac, Windows PC, or Linux machine—giving you smooth previews while framing and full-speed final renders.",
+        "Yes—100% free and open source under GPLv3. No render credits, no subscriptions, and no watermarks.",
     },
   ] satisfies FaqItem[],
 };
 
 export const FOOTER_COPY = {
-  tagline: "Photorealistic tabletop rendering for BrickLink Studio builders.",
+  tagline: "Fast, live GPU rendering for BrickLink Studio MOCs.",
   disclaimer:
     "Studio Booth is an independent open-source project and is not affiliated with, sponsored by, or endorsed by the LEGO Group or BrickLink.",
 };

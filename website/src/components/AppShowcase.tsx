@@ -15,6 +15,7 @@ import {
   Sun,
 } from "lucide-react";
 import { usePlatform } from "./PlatformProvider";
+import { IsoLegoBrick, isoProject, type IsoConfig } from "./IsometricLego";
 import { PLATFORM_COPY } from "@/content/copy";
 import type { DesktopPlatform } from "@/lib/platform";
 import type { PlatformScreenshotMap } from "@/lib/screenshots";
@@ -93,8 +94,8 @@ function WindowTitleBar({
 }
 
 /**
- * Stylized isometric brick model SVG that responds smoothly to the visitor's live lighting,
- * depth-of-field, stud logo, and backdrop controls inside the hero showcase.
+ * Exact to-scale interlocking isometric LEGO MOC built from real 20:24:8 LDU stud/brick/plate
+ * geometry that responds live to lighting, stud logo, depth-of-field, and backdrop controls.
  */
 function InteractiveBrickModel({
   lighting,
@@ -117,6 +118,9 @@ function InteractiveBrickModel({
       topWhite: string;
       leftWhite: string;
       rightWhite: string;
+      topTile: string;
+      leftTile: string;
+      rightTile: string;
       shadow: string;
       rim: string;
       glow: string;
@@ -132,8 +136,11 @@ function InteractiveBrickModel({
       topWhite: "#f4f7fb",
       leftWhite: "#cfd7e3",
       rightWhite: "#9ea9bc",
-      shadow: "rgba(9, 13, 22, 0.42)",
-      rim: "rgba(255, 255, 255, 0.35)",
+      topTile: "#d8eefb",
+      leftTile: "#8cc4e4",
+      rightTile: "#649ec2",
+      shadow: "rgba(9, 13, 22, 0.44)",
+      rim: "rgba(255, 255, 255, 0.36)",
       glow: "rgba(218, 236, 255, 0.22)",
     },
     warm_dawn: {
@@ -146,7 +153,10 @@ function InteractiveBrickModel({
       topWhite: "#fff1de",
       leftWhite: "#e0c2a4",
       rightWhite: "#9a7c66",
-      shadow: "rgba(38, 17, 7, 0.48)",
+      topTile: "#ffe2be",
+      leftTile: "#d8a87e",
+      rightTile: "#9e6e4a",
+      shadow: "rgba(38, 17, 7, 0.5)",
       rim: "rgba(255, 204, 128, 0.55)",
       glow: "rgba(255, 178, 92, 0.28)",
     },
@@ -160,6 +170,9 @@ function InteractiveBrickModel({
       topWhite: "#ffffff",
       leftWhite: "#dce5f2",
       rightWhite: "#aab8ce",
+      topTile: "#e8f6ff",
+      leftTile: "#9cd2f2",
+      rightTile: "#6faad0",
       shadow: "rgba(18, 35, 62, 0.35)",
       rim: "rgba(255, 255, 255, 0.5)",
       glow: "rgba(166, 224, 255, 0.3)",
@@ -174,6 +187,9 @@ function InteractiveBrickModel({
       topWhite: "#cfd9e6",
       leftWhite: "#7c899c",
       rightWhite: "#485263",
+      topTile: "#8cc6e8",
+      leftTile: "#44789c",
+      rightTile: "#284b66",
       shadow: "rgba(0, 0, 0, 0.68)",
       rim: "rgba(116, 212, 255, 0.85)",
       glow: "rgba(72, 184, 255, 0.25)",
@@ -181,13 +197,16 @@ function InteractiveBrickModel({
   };
 
   const p = palettes[lighting];
+  const cfg: IsoConfig = { originX: 218, originY: 112, studPx: 25 };
+  // Focus reticle centered on the hero interlocking Yellow 2x2 brick top
+  const [retX, retY] = isoProject(2.0, 2.0, 9.2, cfg);
 
   return (
     <svg
       viewBox="0 0 420 260"
       className="mock-brick-svg"
       role="img"
-      aria-label="Interactive brick model preview responding to Studio Booth lighting settings"
+      aria-label="To-scale interlocking LEGO brick model responding to Studio Booth lighting settings"
     >
       <defs>
         <radialGradient id="stageGlow" cx="50%" cy="46%" r="54%">
@@ -195,121 +214,131 @@ function InteractiveBrickModel({
           <stop offset="100%" stopColor="rgba(0,0,0,0)" />
         </radialGradient>
         <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="2.4" />
+          <feGaussianBlur stdDeviation="2.2" />
         </filter>
       </defs>
 
       <ellipse cx="210" cy="140" rx="165" ry="92" fill="url(#stageGlow)" />
 
-      {/* Ground contact shadow */}
+      {/* Ground contact shadow aligned beneath the interlocking base */}
       <ellipse
-        cx={lighting === "warm_dawn" ? 196 : 212}
-        cy="206"
-        rx="126"
-        ry="30"
+        cx={lighting === "warm_dawn" ? 198 : 210}
+        cy="192"
+        rx="116"
+        ry="34"
         fill={p.shadow}
         filter="url(#softBlur)"
       />
 
-      {/* Background wing module (slightly softened when DoF is active) */}
-      <g style={dofEnabled ? { filter: "url(#softBlur)", opacity: 0.9 } : undefined}>
-        <polygon points="102,138 176,102 246,134 172,170" fill={p.topWhite} stroke={p.rim} strokeWidth="0.9" />
-        <polygon points="102,138 172,170 172,194 102,162" fill={p.leftWhite} />
-        <polygon points="172,170 246,134 246,158 172,194" fill={p.rightWhite} />
-        {/* Studs on rear plate */}
-        {[
-          [144, 128],
-          [174, 114],
-          [176, 143],
-          [206, 129],
-        ].map(([cx, cy], idx) => (
-          <g key={idx}>
-            <ellipse cx={cx} cy={cy + 4} rx="10" ry="5.5" fill={p.rightWhite} />
-            <ellipse cx={cx} cy={cy} rx="10" ry="5.5" fill={p.topWhite} stroke={p.rim} strokeWidth="0.8" />
-          </g>
-        ))}
-      </g>
-
-      {/* Main blue fuselage brick */}
-      <g>
-        <polygon points="154,126 244,82 326,120 236,164" fill={p.topBlue} stroke={p.rim} strokeWidth="1" />
-        <polygon points="154,126 236,164 236,204 154,166" fill={p.leftBlue} />
-        <polygon points="236,164 326,120 326,160 236,204" fill={p.rightBlue} />
-
-        {/* Molded studs */}
-        {[
-          [206, 114],
-          [242, 97],
-          [242, 132],
-          [278, 115],
-        ].map(([cx, cy], idx) => (
-          <g key={idx}>
-            <path
-              d={`M ${cx - 11} ${cy} L ${cx - 11} ${cy + 7} A 11 6 0 0 0 ${cx + 11} ${cy + 7} L ${cx + 11} ${cy} Z`}
-              fill={p.leftBlue}
-            />
-            <ellipse cx={cx} cy={cy} rx="11" ry="6" fill={p.topBlue} stroke={p.rim} strokeWidth="0.9" />
-            {studLogos && (
-              <ellipse
-                cx={cx}
-                cy={cy}
-                rx="4.8"
-                ry="2.3"
-                fill="none"
-                stroke="rgba(255,255,255,0.42)"
-                strokeWidth="0.7"
-              />
-            )}
-          </g>
-        ))}
-      </g>
-
-      {/* Hero yellow cockpit canopy block (in sharp focus) */}
-      <g>
-        <polygon points="196,86 246,62 292,84 242,108" fill={p.topYellow} stroke={p.rim} strokeWidth="1" />
-        <polygon points="196,86 242,108 242,136 196,114" fill={p.leftYellow} />
-        <polygon points="242,108 292,84 292,112 242,136" fill={p.rightYellow} />
-        {/* Canopy glass highlight */}
-        <polygon
-          points="206,96 236,110 236,126 206,112"
-          fill="rgba(255,255,255,0.28)"
-          stroke="rgba(255,255,255,0.48)"
-          strokeWidth="0.8"
+      {/* 1. Rear-left White 2x4 base brick (z: 0..3) — softly blurs when DOF is active */}
+      <g style={dofEnabled ? { filter: "url(#softBlur)", opacity: 0.92 } : undefined}>
+        <IsoLegoBrick
+          x={0}
+          y={0}
+          z={0}
+          dx={2}
+          dy={4}
+          dzPlates={3}
+          cfg={cfg}
+          studLogos={studLogos}
+          hiddenStuds={new Set(["0,1", "0,2", "1,1", "1,2"])}
+          palette={{
+            top: p.topWhite,
+            left: p.leftWhite,
+            right: p.rightWhite,
+            rim: p.rim,
+            logoInk: "rgba(92, 108, 130, 0.45)",
+          }}
         />
-        {[
-          [232, 82],
-          [256, 71],
-        ].map(([cx, cy], idx) => (
-          <g key={idx}>
-            <path
-              d={`M ${cx - 9} ${cy} L ${cx - 9} ${cy + 6} A 9 4.8 0 0 0 ${cx + 9} ${cy + 6} L ${cx + 9} ${cy} Z`}
-              fill={p.leftYellow}
-            />
-            <ellipse cx={cx} cy={cy} rx="9" ry="4.8" fill={p.topYellow} stroke={p.rim} strokeWidth="0.8" />
-            {studLogos && (
-              <ellipse
-                cx={cx}
-                cy={cy}
-                rx="3.8"
-                ry="1.8"
-                fill="none"
-                stroke="rgba(120, 72, 0, 0.38)"
-                strokeWidth="0.7"
-              />
-            )}
-          </g>
-        ))}
       </g>
 
-      {/* Focus reticle when Depth of Field is active */}
+      {/* 2. Front-right Blue 2x4 base brick (z: 0..3) locked flush beside the white base */}
+      <IsoLegoBrick
+        x={2}
+        y={1}
+        z={0}
+        dx={2}
+        dy={4}
+        dzPlates={3}
+        cfg={cfg}
+        studLogos={studLogos}
+        hiddenStuds={new Set(["0,0", "0,1", "1,0", "1,1"])}
+        palette={{
+          top: p.topBlue,
+          left: p.leftBlue,
+          right: p.rightBlue,
+          rim: p.rim,
+          logoInk: "rgba(255, 255, 255, 0.56)",
+        }}
+      />
+
+      {/* 3. Interlocking Blue 4x2 bridge brick (z: 3..6) locked squarely across BOTH base bricks */}
+      <IsoLegoBrick
+        x={0}
+        y={1}
+        z={3}
+        dx={4}
+        dy={2}
+        dzPlates={3}
+        cfg={cfg}
+        studLogos={studLogos}
+        hiddenStuds={new Set(["1,0", "1,1", "2,0", "2,1"])}
+        palette={{
+          top: p.topBlue,
+          left: p.leftBlue,
+          right: p.rightBlue,
+          rim: p.rim,
+          logoInk: "rgba(255, 255, 255, 0.58)",
+        }}
+      />
+
+      {/* 4. Hero Yellow 2x2 brick (z: 6..9) snapped onto the center studs of the interlocking bridge */}
+      <IsoLegoBrick
+        x={1}
+        y={1}
+        z={6}
+        dx={2}
+        dy={2}
+        dzPlates={3}
+        cfg={cfg}
+        studLogos={studLogos}
+        hiddenStuds={new Set(["0,0", "0,1"])}
+        palette={{
+          top: p.topYellow,
+          left: p.leftYellow,
+          right: p.rightYellow,
+          rim: p.rim,
+          logoInk: "rgba(128, 78, 0, 0.46)",
+        }}
+      />
+
+      {/* 5. Smooth 1x2 canopy tile (z: 9..10, 1 plate tall, studless) locked onto the Yellow 2x2 */}
+      <IsoLegoBrick
+        x={1}
+        y={1}
+        z={9}
+        dx={1}
+        dy={2}
+        dzPlates={1}
+        cfg={cfg}
+        showStuds={false}
+        palette={{
+          top: p.topTile,
+          left: p.leftTile,
+          right: p.rightTile,
+          rim: p.rim,
+        }}
+      />
+
+      {/* Focus reticle locked onto the hero Yellow brick when Depth of Field is active */}
       {dofEnabled && (
         <g aria-hidden="true">
-          <circle cx="244" cy="96" r="16" fill="none" stroke="#3eaee6" strokeWidth="1.8" />
-          <circle cx="244" cy="96" r="22" fill="none" stroke="rgba(62, 174, 230, 0.35)" strokeWidth="4" />
-          <line x1="244" y1="74" x2="244" y2="82" stroke="#3eaee6" strokeWidth="1.5" />
-          <line x1="244" y1="110" x2="244" y2="118" stroke="#3eaee6" strokeWidth="1.5" />
-          <line x1="222" y1="96" x2="230" y2="96" stroke="#3eaee6" strokeWidth="1.5" />
-          <line x1="258" y1="96" x2="266" y2="96" stroke="#3eaee6" strokeWidth="1.5" />
+          <circle cx={retX} cy={retY} r="15" fill="none" stroke="#3eaee6" strokeWidth="1.8" />
+          <circle cx={retX} cy={retY} r="21" fill="none" stroke="rgba(62, 174, 230, 0.35)" strokeWidth="3.5" />
+          <line x1={retX} y1={retY - 21} x2={retX} y2={retY - 13} stroke="#3eaee6" strokeWidth="1.5" />
+          <line x1={retX} y1={retY + 13} x2={retX} y2={retY + 21} stroke="#3eaee6" strokeWidth="1.5" />
+          <line x1={retX - 21} y1={retY} x2={retX - 13} y2={retY} stroke="#3eaee6" strokeWidth="1.5" />
+          <line x1={retX + 13} y1={retY} x2={retX + 21} y2={retY} stroke="#3eaee6" strokeWidth="1.5" />
         </g>
       )}
     </svg>

@@ -152,28 +152,44 @@ export function DownloadSection({ release }: DownloadSectionProps) {
               return (
                 <div
                   key={os}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isCurrent}
                   className={`download-mini-card ${isCurrent ? "is-current" : ""}`}
+                  onClick={() => setActiveDesktop(os)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setActiveDesktop(os);
+                    }
+                  }}
                 >
                   <div className="download-mini-top">
                     <span className="download-mini-os">
                       {PLATFORM_ICON[os]}
                       <strong>{p.osName}</strong>
                     </span>
-                    <button
-                      type="button"
-                      className="mini-preview-btn"
-                      onClick={() => setActiveDesktop(os)}
-                    >
+                    <span className="mini-preview-btn">
                       {isCurrent ? "Selected" : "Show UI"}
-                    </button>
+                    </span>
                   </div>
                   <p className="download-mini-req">{p.requirement}</p>
                   <div className="download-mini-links">
-                    <a href={p.primary.url} target="_blank" rel="noopener noreferrer">
+                    <a
+                      href={p.primary.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {p.primary.format}
                     </a>
                     {p.secondary && (
-                      <a href={p.secondary.url} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={p.secondary.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {p.secondary.format}
                       </a>
                     )}
