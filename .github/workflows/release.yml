@@ -7,8 +7,57 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
 jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect whether desktop app files changed
+        id: filter
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]] || [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+            echo "Tag release or manual dispatch — running full desktop build."
+            exit 0
+          fi
+
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF}" || true
+            CHANGED=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" || echo "ALL")
+          else
+            BEFORE="${{ github.event.before }}"
+            if [[ -z "$BEFORE" ]] || [[ "$BEFORE" == "0000000000000000000000000000000000000000" ]]; then
+              CHANGED="ALL"
+            else
+              CHANGED=$(git diff --name-only "$BEFORE" "${GITHUB_SHA}" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "ALL")
+            fi
+          fi
+
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          # Skip heavy desktop builds when only website/, docs/, or markdown files changed
+          if [[ "$CHANGED" != "ALL" ]] && ! echo "$CHANGED" | grep -qvE '^(website/|docs/|.*\.md$)'; then
+            echo "desktop=false" >> "$GITHUB_OUTPUT"
+            echo "Only website/docs files changed — skipping desktop builds."
+          else
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+            echo "Desktop/worker/CI files changed — running full test & build matrix."
+          fi
+
   test-python-worker:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +67,8 @@ jobs:
         run: uv run pytest tests/unit -v
 
   test-frontend:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +82,8 @@ jobs:
       - run: npm run build
 
   build-desktop:
-    needs: [test-python-worker, test-frontend]
+    needs: [detect-changes, test-python-worker, test-frontend]
+    if: needs.detect-changes.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -39,12 +91,15 @@ jobs:
           - platform: macos-latest
             args: --target aarch64-apple-darwin --bundles dmg
             artifact_name: studio-booth-macos-arm64
+            tauri_cache_dir: ~/Library/Caches/tauri
           - platform: windows-latest
             args: --bundles msi,nsis
             artifact_name: studio-booth-windows-x64
+            tauri_cache_dir: ~/AppData/Local/tauri
           - platform: ubuntu-24.04
             args: --bundles appimage,deb
             artifact_name: studio-booth-linux-x64
+            tauri_cache_dir: ~/.cache/tauri
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +122,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
+
+      - name: Cache Tauri bundler helper tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.tauri_cache_dir }}
+          key: tauri-bundler-v1-${{ matrix.platform }}-${{ hashFiles('package-lock.json', 'src-tauri/Cargo.lock') }}
+          restore-keys: |
+            tauri-bundler-v1-${{ matrix.platform }}-
 
       - run: npm ci
 
@@ -113,12 +176,33 @@ jobs:
             echo "No APPLE_CERTIFICATE secret configured — building unsigned/ad-hoc macOS DMG."
           fi
 
-      - name: Build Tauri bundle
+      - name: Build Tauri bundle (macOS)
+        if: matrix.platform == 'macos-latest'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: ${{ matrix.args }}
+
+      - name: Build Tauri bundle with download retry (Windows & Linux)
+        if: matrix.platform != 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Tauri bundle attempt $attempt/3..."
+            if npm run tauri build -- ${{ matrix.args }}; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Bundling failed (likely transient helper download); clearing partial Tauri cache and retrying in 10s..."
+              CACHE_DIR="${{ matrix.tauri_cache_dir }}"
+              CACHE_DIR="${CACHE_DIR/#\~/$HOME}"
+              rm -rf "$CACHE_DIR"
+              sleep 10
+            fi
+          done
+          exit 1
 
       - name: Notarize and staple macOS DMG
         if: matrix.platform == 'macos-latest' && env.APPLE_API_KEY_PATH != ''

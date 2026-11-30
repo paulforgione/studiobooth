@@ -62,11 +62,14 @@ pub fn discover_studio_paths(settings: &AppSettings) -> DiscoveredStudioPaths {
         .map(PathBuf::from)
         .filter(|p| p.is_dir());
 
+    #[allow(unused_mut)]
     let mut studio_custom_parts_dir: Option<PathBuf> = None;
+    #[allow(unused_mut)]
     let mut studio_new_parts_updates_dir: Option<PathBuf> = None;
     let mut studio_hdr_dir: Option<PathBuf> = None;
     let mut studio_color_definition: Option<PathBuf> = None;
 
+    #[allow(unused_variables)]
     let home = UserDirs::new().map(|u| u.home_dir().to_path_buf());
 
     #[cfg(target_os = "macos")]
