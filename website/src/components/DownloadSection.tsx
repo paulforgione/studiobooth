@@ -25,15 +25,18 @@ export function HeroDownloadActions({ release }: DownloadSectionProps) {
 
   const desktopLabel =
     activeDesktop === "mac" ? "Mac" : activeDesktop === "windows" ? "Windows PC" : "Linux PC";
+  const primaryIsFile = Boolean(info.primary.filename);
+  const secondaryIsFile = Boolean(info.secondary?.filename);
 
   return (
     <div className="hero-actions-wrap">
       <div className="hero-cta-row">
         <a
           href={info.primary.url}
+          download={info.primary.filename}
           className="btn btn-primary btn-lg"
-          target={info.primary.url.startsWith("http") ? "_blank" : undefined}
-          rel={info.primary.url.startsWith("http") ? "noopener noreferrer" : undefined}
+          target={!primaryIsFile && info.primary.url.startsWith("http") ? "_blank" : undefined}
+          rel={!primaryIsFile && info.primary.url.startsWith("http") ? "noopener noreferrer" : undefined}
         >
           <Download size={16} aria-hidden="true" />
           <span>{info.ctaLabel}</span>
@@ -64,9 +67,10 @@ export function HeroDownloadActions({ release }: DownloadSectionProps) {
             </span>
             <a
               href={info.secondary.url}
+              download={info.secondary.filename}
               className="inline-link"
-              target="_blank"
-              rel="noopener noreferrer"
+              target={!secondaryIsFile ? "_blank" : undefined}
+              rel={!secondaryIsFile ? "noopener noreferrer" : undefined}
             >
               Also as {info.secondary.label}
             </a>
@@ -122,9 +126,10 @@ export function DownloadSection({ release }: DownloadSectionProps) {
             <div className="download-primary-actions">
               <a
                 href={activeInfo.primary.url}
+                download={activeInfo.primary.filename}
                 className="btn btn-primary btn-lg"
-                target="_blank"
-                rel="noopener noreferrer"
+                target={!activeInfo.primary.filename ? "_blank" : undefined}
+                rel={!activeInfo.primary.filename ? "noopener noreferrer" : undefined}
               >
                 <Download size={16} aria-hidden="true" />
                 <span>{activeInfo.primary.label}</span>
@@ -133,9 +138,10 @@ export function DownloadSection({ release }: DownloadSectionProps) {
               {activeInfo.secondary && (
                 <a
                   href={activeInfo.secondary.url}
+                  download={activeInfo.secondary.filename}
                   className="btn btn-secondary"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target={!activeInfo.secondary.filename ? "_blank" : undefined}
+                  rel={!activeInfo.secondary.filename ? "noopener noreferrer" : undefined}
                 >
                   <span>{activeInfo.secondary.label}</span>
                 </a>
@@ -177,8 +183,9 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                   <div className="download-mini-links">
                     <a
                       href={p.primary.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      download={p.primary.filename}
+                      target={!p.primary.filename ? "_blank" : undefined}
+                      rel={!p.primary.filename ? "noopener noreferrer" : undefined}
                       onClick={(e) => e.stopPropagation()}
                     >
                       {p.primary.format}
@@ -186,8 +193,9 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                     {p.secondary && (
                       <a
                         href={p.secondary.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        download={p.secondary.filename}
+                        target={!p.secondary.filename ? "_blank" : undefined}
+                        rel={!p.secondary.filename ? "noopener noreferrer" : undefined}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {p.secondary.format}

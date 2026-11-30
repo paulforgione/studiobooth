@@ -62,7 +62,11 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
 
           <div className="header-actions">
             <ThemeToggle />
-            <a href="#download" className="btn btn-primary btn-sm header-download-btn">
+            <a
+              href={activeRelease.primary.filename ? activeRelease.primary.url : "#download"}
+              download={activeRelease.primary.filename}
+              className="btn btn-primary btn-sm header-download-btn"
+            >
               <Download size={14} aria-hidden="true" />
               <span>{activeRelease.ctaLabel}</span>
             </a>

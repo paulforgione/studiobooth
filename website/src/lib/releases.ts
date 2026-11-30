@@ -120,7 +120,7 @@ export async function getLatestRelease(): Promise<ReleaseManifest> {
           Accept: "application/vnd.github+json",
           "User-Agent": "studiobooth.app",
         },
-        next: { revalidate: 900 },
+        next: { revalidate: 120 },
       }
     );
 
