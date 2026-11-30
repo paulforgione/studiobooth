@@ -1058,6 +1058,92 @@ input {
   color: var(--ink-secondary);
 }
 
+/* Real-World Speed Benchmark Strip */
+.benchmark-card {
+  margin-top: 44px;
+  padding: 26px 28px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 32px;
+}
+
+.benchmark-eyebrow {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-hover);
+  margin-bottom: 6px;
+}
+
+.benchmark-copy h3 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--ink-primary);
+}
+
+.benchmark-copy p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.benchmark-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.benchmark-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.benchmark-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.benchmark-row.is-booth .benchmark-row-head {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.benchmark-row.is-booth .benchmark-row-head strong {
+  color: var(--accent-hover);
+  font-size: 15px;
+}
+
+.benchmark-track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.benchmark-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.benchmark-row.is-booth .benchmark-fill {
+  background: linear-gradient(90deg, #47b8ef 0%, #1d8fd0 100%);
+  box-shadow: 0 0 12px rgba(62, 174, 230, 0.35);
+}
+
 /* ==========================================================================
    Feature Chapters
    ========================================================================== */
@@ -2115,6 +2201,7 @@ input {
   }
 
   .contrast-grid,
+  .benchmark-card,
   .workflow-grid,
   .download-all-grid {
     grid-template-columns: 1fr;

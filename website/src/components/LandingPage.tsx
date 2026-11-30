@@ -13,6 +13,7 @@ import { FeatureVisual } from "./FeatureVisuals";
 import { DownloadSection, HeroDownloadActions } from "./DownloadSection";
 import { ThemeToggle } from "./ThemeToggle";
 import {
+  BENCHMARK_SECTION,
   CONTRAST_SECTION,
   FAQ_SECTION,
   FEATURE_CHAPTERS,
@@ -113,6 +114,35 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
                   <p className="contrast-body">{item.body}</p>
                 </article>
               ))}
+            </div>
+
+            {/* Real-World Speed Benchmark (Same MOC, 1080p, 256 samples) */}
+            <div className="benchmark-card" aria-label="Render speed comparison">
+              <div className="benchmark-copy">
+                <span className="benchmark-eyebrow">{BENCHMARK_SECTION.eyebrow}</span>
+                <h3>{BENCHMARK_SECTION.headline}</h3>
+                <p>{BENCHMARK_SECTION.subhead}</p>
+              </div>
+              <div className="benchmark-bars">
+                {BENCHMARK_SECTION.entries.map((entry) => {
+                  const maxSec = Math.max(...BENCHMARK_SECTION.entries.map((e) => e.seconds));
+                  const pct = Math.max(4.5, Math.round((entry.seconds / maxSec) * 100));
+                  return (
+                    <div
+                      key={entry.label}
+                      className={`benchmark-row ${entry.highlight ? "is-booth" : ""}`}
+                    >
+                      <div className="benchmark-row-head">
+                        <span>{entry.label}</span>
+                        <strong className="tabular">{entry.timeLabel}</strong>
+                      </div>
+                      <div className="benchmark-track">
+                        <div className="benchmark-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>

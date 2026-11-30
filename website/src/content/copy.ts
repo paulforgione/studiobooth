@@ -78,6 +78,33 @@ export const PLATFORM_COPY: Record<DesktopPlatform, PlatformCopy> = {
   },
 };
 
+export interface BenchmarkEntry {
+  label: string;
+  timeLabel: string;
+  seconds: number;
+  highlight?: boolean;
+}
+
+export const BENCHMARK_SECTION = {
+  eyebrow: "Real-world speed",
+  headline: "24× faster on the same MOC.",
+  subhead: "Same BrickLink Studio .io file, rendered at 1080p · 256 samples on the same machine.",
+  entries: [
+    {
+      label: "Studio Booth (GPU Cycles)",
+      timeLabel: "56 sec",
+      seconds: 56,
+      highlight: true,
+    },
+    {
+      label: "BrickLink Studio (Eyesight)",
+      timeLabel: "23 min",
+      seconds: 1380,
+      highlight: false,
+    },
+  ] satisfies BenchmarkEntry[],
+};
+
 export const CONTRAST_SECTION = {
   heading: "Built to replace the worst part of BrickLink Studio.",
   lead: "Studio is great for building MOCs. Its built-in Eyesight renderer isn’t.",
