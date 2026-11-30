@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Studio Booth — Photorealistic renders for BrickLink Studio builds";
+export const alt = "Studio Booth";
 export const size = {
   width: 1200,
   height: 630,
@@ -20,55 +20,33 @@ export default function OpenGraphImage() {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "72px",
-          background: "#f6f7f9",
-          color: "#111621",
-          fontFamily: "system-ui, -apple-system, sans-serif",
+          alignItems: "center",
+          justifyContent: "center",
+          background:
+            "radial-gradient(circle at 50% 44%, #1e2d45 0%, #111826 52%, #0a0e16 100%)",
+          position: "relative",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-          <img
-            src={brandIconDataUri}
-            alt=""
-            width={52}
-            height={52}
-            style={{ width: "52px", height: "52px" }}
-          />
-          <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: "-0.02em" }}>
-            Studio Booth
-          </span>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "960px" }}>
-          <div
-            style={{
-              fontSize: 64,
-              fontWeight: 700,
-              lineHeight: 1.08,
-              letterSpacing: "-0.035em",
-            }}
-          >
-            Your BrickLink Studio builds, photographed like real bricks.
-          </div>
-          <div style={{ fontSize: 28, color: "#4a5568", lineHeight: 1.4 }}>
-            Live lighting, tactile brick realism, and batch renders for macOS, Windows, and Linux.
-          </div>
-        </div>
-
         <div
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            fontSize: 22,
-            color: "#6c778c",
+            position: "absolute",
+            width: "520px",
+            height: "520px",
+            borderRadius: "9999px",
+            background:
+              "radial-gradient(circle, rgba(35, 160, 255, 0.24) 0%, rgba(35, 160, 255, 0) 70%)",
           }}
-        >
-          <span>studiobooth.app</span>
-          <span style={{ color: "#1d8ee0", fontWeight: 600 }}>Free &amp; Open Source</span>
-        </div>
+        />
+        <img
+          src={brandIconDataUri}
+          alt="Studio Booth"
+          width={460}
+          height={460}
+          style={{
+            width: "460px",
+            height: "460px",
+          }}
+        />
       </div>
     ),
     { ...size }
