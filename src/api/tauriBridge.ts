@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 
 import type {
   AppSettings,
@@ -116,6 +116,13 @@ export const api = {
     return typeof selected === "string" ? selected : null;
   },
   revealInFileManager: (path: string) => revealItemInDir(path),
+  openExternalUrl: async (url: string) => {
+    try {
+      await openUrl(url);
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  },
   listenEvent: <T>(eventName: string, handler: (payload: T) => void): Promise<UnlistenFn> =>
     listen<T>(eventName, (ev) => handler(ev.payload)),
   onDragDrop: (

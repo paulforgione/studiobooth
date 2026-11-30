@@ -237,3 +237,13 @@ export const FOOTER_COPY = {
   disclaimer:
     "Studio Booth is an independent open-source project and is not affiliated with, sponsored by, or endorsed by the LEGO Group or BrickLink.",
 };
+
+export const SUPPORT_COPY = {
+  kofiUrl: "https://ko-fi.com/pauliwhirl",
+  buttonLabel: "Buy me a cider",
+  popupBadge: "Download started",
+  popupHeading: "Thanks for downloading Studio Booth!",
+  popupBody:
+    "Studio Booth is 100% free and open source — no accounts, render credits, or watermarks. If it saves you time rendering your MOCs, consider buying me a cider to support development.",
+  popupDismiss: "Maybe later",
+};

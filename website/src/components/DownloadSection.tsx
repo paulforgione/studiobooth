@@ -7,9 +7,11 @@ import { AndroidWindowsLinuxToggle, CopyDesktopLinkButton } from "./PlatformTogg
 import { DOWNLOAD_SECTION, PLATFORM_COPY } from "@/content/copy";
 import { GITHUB_RELEASES_URL, GITHUB_REPO_URL, type ReleaseManifest } from "@/lib/releases";
 import type { DesktopPlatform } from "@/lib/platform";
+import type { DownloadedBuildInfo } from "./SupportPopup";
 
 interface DownloadSectionProps {
   release: ReleaseManifest;
+  onDownloadBuild?: (info: DownloadedBuildInfo) => void;
 }
 
 const PLATFORM_ICON: Record<DesktopPlatform, React.ReactNode> = {
@@ -18,7 +20,7 @@ const PLATFORM_ICON: Record<DesktopPlatform, React.ReactNode> = {
   linux: <Terminal size={16} aria-hidden="true" />,
 };
 
-export function HeroDownloadActions({ release }: DownloadSectionProps) {
+export function HeroDownloadActions({ release, onDownloadBuild }: DownloadSectionProps) {
   const { activeDesktop, visitorOs, isMobile } = usePlatform();
   const info = release.platforms[activeDesktop];
   const copy = PLATFORM_COPY[activeDesktop];
@@ -37,6 +39,14 @@ export function HeroDownloadActions({ release }: DownloadSectionProps) {
           className="btn btn-primary btn-lg"
           target={!primaryIsFile && info.primary.url.startsWith("http") ? "_blank" : undefined}
           rel={!primaryIsFile && info.primary.url.startsWith("http") ? "noopener noreferrer" : undefined}
+          onClick={() =>
+            onDownloadBuild?.({
+              osName: info.osName,
+              label: info.primary.label,
+              filename: info.primary.filename,
+              version: release.version,
+            })
+          }
         >
           <Download size={16} aria-hidden="true" />
           <span>{info.ctaLabel}</span>
@@ -71,6 +81,14 @@ export function HeroDownloadActions({ release }: DownloadSectionProps) {
               className="inline-link"
               target={!secondaryIsFile ? "_blank" : undefined}
               rel={!secondaryIsFile ? "noopener noreferrer" : undefined}
+              onClick={() =>
+                onDownloadBuild?.({
+                  osName: info.osName,
+                  label: info.secondary!.label,
+                  filename: info.secondary!.filename,
+                  version: release.version,
+                })
+              }
             >
               Also as {info.secondary.label}
             </a>
@@ -91,7 +109,7 @@ export function HeroDownloadActions({ release }: DownloadSectionProps) {
   );
 }
 
-export function DownloadSection({ release }: DownloadSectionProps) {
+export function DownloadSection({ release, onDownloadBuild }: DownloadSectionProps) {
   const { activeDesktop, showAndroidToggle, isMobile, setActiveDesktop } = usePlatform();
   const activeInfo = release.platforms[activeDesktop];
   const activeCopy = PLATFORM_COPY[activeDesktop];
@@ -130,6 +148,14 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                 className="btn btn-primary btn-lg"
                 target={!activeInfo.primary.filename ? "_blank" : undefined}
                 rel={!activeInfo.primary.filename ? "noopener noreferrer" : undefined}
+                onClick={() =>
+                  onDownloadBuild?.({
+                    osName: activeInfo.osName,
+                    label: activeInfo.primary.label,
+                    filename: activeInfo.primary.filename,
+                    version: release.version,
+                  })
+                }
               >
                 <Download size={16} aria-hidden="true" />
                 <span>{activeInfo.primary.label}</span>
@@ -142,6 +168,14 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                   className="btn btn-secondary"
                   target={!activeInfo.secondary.filename ? "_blank" : undefined}
                   rel={!activeInfo.secondary.filename ? "noopener noreferrer" : undefined}
+                  onClick={() =>
+                    onDownloadBuild?.({
+                      osName: activeInfo.osName,
+                      label: activeInfo.secondary!.label,
+                      filename: activeInfo.secondary!.filename,
+                      version: release.version,
+                    })
+                  }
                 >
                   <span>{activeInfo.secondary.label}</span>
                 </a>
@@ -186,7 +220,15 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                       download={p.primary.filename}
                       target={!p.primary.filename ? "_blank" : undefined}
                       rel={!p.primary.filename ? "noopener noreferrer" : undefined}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDownloadBuild?.({
+                          osName: p.osName,
+                          label: p.primary.label,
+                          filename: p.primary.filename,
+                          version: release.version,
+                        });
+                      }}
                     >
                       {p.primary.format}
                     </a>
@@ -196,7 +238,15 @@ export function DownloadSection({ release }: DownloadSectionProps) {
                         download={p.secondary.filename}
                         target={!p.secondary.filename ? "_blank" : undefined}
                         rel={!p.secondary.filename ? "noopener noreferrer" : undefined}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDownloadBuild?.({
+                            osName: p.osName,
+                            label: p.secondary!.label,
+                            filename: p.secondary!.filename,
+                            version: release.version,
+                          });
+                        }}
                       >
                         {p.secondary.format}
                       </a>

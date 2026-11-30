@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Apple,
   Crosshair,
+  ExternalLink,
   FolderOpen,
   ListOrdered,
   Moon,
@@ -28,6 +30,9 @@ import type {
   StudioCamera,
   WorkerProgressEvent,
 } from "./types";
+
+const KOFI_URL = "https://ko-fi.com/pauliwhirl";
+const SITE_URL = "https://studiobooth.app";
 
 export const App: React.FC = () => {
   const store = useBoothStore();
@@ -524,6 +529,35 @@ export const App: React.FC = () => {
           onClearCompleted={() => api.clearCompletedJobs().catch((e) => store.setError(String(e)))}
         />
       </div>
+
+      {/* Bottom App Footer */}
+      <footer className="app-footer">
+        <div className="app-footer-left">
+          <span>Studio Booth</span>
+          <span className="app-footer-sep" aria-hidden="true">
+            ·
+          </span>
+          <button
+            type="button"
+            className="app-footer-link"
+            onClick={() => api.openExternalUrl(SITE_URL)}
+            title="Visit studiobooth.app"
+          >
+            studiobooth.app
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="cider-btn"
+          onClick={() => api.openExternalUrl(KOFI_URL)}
+          title="Support Studio Booth on Ko-fi"
+        >
+          <Apple size={13} className="cider-btn-icon" aria-hidden="true" />
+          <span>Buy me a cider</span>
+          <ExternalLink size={11} className="cider-btn-ext" aria-hidden="true" />
+        </button>
+      </footer>
 
       <SettingsModal
         onSaveSettings={handleSaveSettings}

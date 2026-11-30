@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Check, Download, ExternalLink } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Apple, Check, Download, ExternalLink } from "lucide-react";
 import { usePlatform } from "./PlatformProvider";
 import {
   AndroidWindowsLinuxToggle,
@@ -11,6 +11,7 @@ import {
 import { AppShowcase } from "./AppShowcase";
 import { FeatureVisual } from "./FeatureVisuals";
 import { DownloadSection, HeroDownloadActions } from "./DownloadSection";
+import { SupportPopup, type DownloadedBuildInfo } from "./SupportPopup";
 import { ThemeToggle } from "./ThemeToggle";
 import {
   BENCHMARK_SECTION,
@@ -20,6 +21,7 @@ import {
   FOOTER_COPY,
   HERO_COPY,
   SITE_META,
+  SUPPORT_COPY,
   WORKFLOW_SECTION,
 } from "@/content/copy";
 import { GITHUB_RELEASES_URL, GITHUB_REPO_URL, type ReleaseManifest } from "@/lib/releases";
@@ -33,6 +35,30 @@ interface LandingPageProps {
 export function LandingPage({ release, screenshots }: LandingPageProps) {
   const { activeDesktop, visitorOs, showAndroidToggle } = usePlatform();
   const activeRelease = release.platforms[activeDesktop];
+  const [downloadedBuild, setDownloadedBuild] = useState<DownloadedBuildInfo | null>(null);
+  const popupTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (popupTimerRef.current !== null) {
+        window.clearTimeout(popupTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDownloadBuild = useCallback((info: DownloadedBuildInfo) => {
+    if (popupTimerRef.current !== null) {
+      window.clearTimeout(popupTimerRef.current);
+    }
+    popupTimerRef.current = window.setTimeout(() => {
+      setDownloadedBuild(info);
+      popupTimerRef.current = null;
+    }, 250);
+  }, []);
+
+  const handleClosePopup = useCallback(() => {
+    setDownloadedBuild(null);
+  }, []);
 
   return (
     <div className="site-shell">
@@ -66,6 +92,16 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
               href={activeRelease.primary.filename ? activeRelease.primary.url : "#download"}
               download={activeRelease.primary.filename}
               className="btn btn-primary btn-sm header-download-btn"
+              onClick={() => {
+                if (activeRelease.primary.filename) {
+                  handleDownloadBuild({
+                    osName: activeRelease.osName,
+                    label: activeRelease.primary.label,
+                    filename: activeRelease.primary.filename,
+                    version: release.version,
+                  });
+                }
+              }}
             >
               <Download size={14} aria-hidden="true" />
               <span>{activeRelease.ctaLabel}</span>
@@ -90,7 +126,7 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
 
               {showAndroidToggle && <AndroidWindowsLinuxToggle className="hero-android-toggle" />}
 
-              <HeroDownloadActions release={release} />
+              <HeroDownloadActions release={release} onDownloadBuild={handleDownloadBuild} />
             </div>
 
             <div className="hero-showcase-block">
@@ -202,7 +238,7 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
         </section>
 
         {/* OS-Adaptive Download Section */}
-        <DownloadSection release={release} />
+        <DownloadSection release={release} onDownloadBuild={handleDownloadBuild} />
 
         {/* Ruthless FAQ */}
         <section id="faq" className="section faq-section">
@@ -278,6 +314,16 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
               >
                 GPLv3 License
               </a>
+              <a
+                href={SUPPORT_COPY.kofiUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-cider-btn"
+              >
+                <Apple size={14} className="cider-apple-icon" aria-hidden="true" />
+                <span>{SUPPORT_COPY.buttonLabel}</span>
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
             </div>
           </div>
 
@@ -287,6 +333,8 @@ export function LandingPage({ release, screenshots }: LandingPageProps) {
           </div>
         </div>
       </footer>
+
+      <SupportPopup build={downloadedBuild} onClose={handleClosePopup} />
     </div>
   );
 }

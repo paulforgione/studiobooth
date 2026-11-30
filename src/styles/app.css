@@ -1561,6 +1561,98 @@ input[type="range"].studio-slider:hover::-webkit-slider-thumb {
   color: var(--danger-text);
 }
 
+/* ============================================================================
+   Bottom App Footer & Support Button
+   ============================================================================ */
+.app-footer {
+  height: 32px;
+  min-height: 32px;
+  background: var(--bg-chrome);
+  border-top: 1px solid var(--hairline-dark);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.app-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.app-footer-sep {
+  opacity: 0.6;
+}
+
+.app-footer-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: inherit;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.app-footer-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cider-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease,
+    transform 100ms ease;
+}
+
+.cider-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.cider-btn:active {
+  transform: translateY(0.5px);
+}
+
+.cider-btn-icon {
+  flex-shrink: 0;
+  color: var(--studio-yellow);
+  transition: color 120ms ease;
+}
+
+:root[data-theme="light"] .cider-btn-icon {
+  color: #d4890a;
+}
+
+.cider-btn:hover .cider-btn-icon {
+  color: #ffffff;
+}
+
+.cider-btn-ext {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
