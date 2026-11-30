@@ -45,7 +45,7 @@ export const SITE_META = {
 export const HERO_COPY = {
   headline: "Stop waiting on BrickLink Studio renders.",
   subhead:
-    "Drop in your .io MOC, see lighting and focus live on your GPU, and export crisp tabletop renders in a fraction of the time—without touching Blender.",
+    "Drop in your .io MOC. See lighting and focus live on your GPU. Export crisp tabletop renders in a fraction of the time—without touching Blender.",
   githubCta: "View on GitHub",
   freeNote: "Free & open source · macOS, Windows & Linux",
   iosBanner: "Browsing on iPhone or iPad — showing Studio Booth for Mac.",
@@ -88,7 +88,7 @@ export interface BenchmarkEntry {
 export const BENCHMARK_SECTION = {
   eyebrow: "Real-world speed",
   headline: "24× faster on the same MOC.",
-  subhead: "Same BrickLink Studio .io file, rendered at 1080p · 256 samples on the same machine.",
+  subhead: "Same BrickLink Studio .io file, rendered at 1080p, 256 samples on the same machine.",
   entries: [
     {
       label: "Studio Booth (GPU Cycles)",
@@ -107,7 +107,7 @@ export const BENCHMARK_SECTION = {
 
 export const CONTRAST_SECTION = {
   heading: "Built to replace the worst part of BrickLink Studio.",
-  lead: "Studio is great for building MOCs. Its built-in Eyesight renderer isn’t.",
+  lead: "Studio is great for building MOCs. Its renderer is stuck in 2015.",
   items: [
     {
       problem: "Studio Eyesight renders blind",
@@ -122,7 +122,7 @@ export const CONTRAST_SECTION = {
     {
       problem: "One brick tweak resets everything",
       headline: "Edit in Studio. Reload in one click.",
-      body: "Spot a crooked tile mid-render? Fix it in Studio, hit Save, and Studio Booth flags changes detected—reloading your bricks while keeping your camera, lights, and backdrop locked.",
+      body: "Spot a misplaced tile mid-render? Fix it in Studio, hit Save, and Studio Booth flags changes detected—reloading your bricks while keeping your camera, lights, and backdrop locked.",
     },
   ] satisfies ContrastItem[],
 };
@@ -131,7 +131,7 @@ export const FEATURE_CHAPTERS: FeatureChapter[] = [
   {
     id: "live-stage",
     headline: "Frame, light, and rack focus live.",
-    body: "Orbit with the same trackpad controls as Studio, spin studio lights around your MOC, and click any brick to lock sharp Depth of Field.",
+    body: "Orbit with the same camera controls as Studio, spin studio lights around your MOC, and click any brick to lock sharp Depth of Field.",
     bullets: [
       "Live GPU preview—no blind test renders",
       "Imports your saved BrickLink Studio camera views",
@@ -163,7 +163,7 @@ export const FEATURE_CHAPTERS: FeatureChapter[] = [
   },
   {
     id: "batch-export",
-    headline: "Queue every Rebrickable angle in one go.",
+    headline: "Queue every shot in one go.",
     body: "Stack hero shots, detail macros, and transparent cutouts in the Render Queue, compare looks with an A/B wipe, and export clean layers.",
     bullets: [
       "Batch-queue multiple views and MOCs overnight or while you build",
