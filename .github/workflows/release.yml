@@ -74,7 +74,7 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
-      - name: Configure macOS code signing (when secrets are provided)
+      - name: Configure macOS code signing & notarization (when secrets are provided)
         if: matrix.platform == 'macos-latest'
         env:
           RAW_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -83,6 +83,9 @@ jobs:
           RAW_APPLE_ID: ${{ secrets.APPLE_ID }}
           RAW_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           RAW_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          RAW_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          RAW_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          RAW_APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
           if [ -n "$RAW_APPLE_CERTIFICATE" ]; then
             {
@@ -94,13 +97,16 @@ jobs:
             if [ -n "$RAW_APPLE_SIGNING_IDENTITY" ]; then
               echo "APPLE_SIGNING_IDENTITY=$RAW_APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
             fi
-            if [ -n "$RAW_APPLE_ID" ]; then
+            if [ -n "$RAW_APPLE_API_KEY" ] && [ -n "$RAW_APPLE_API_ISSUER" ] && [ -n "$RAW_APPLE_API_KEY_P8" ]; then
+              KEY_PATH="$RUNNER_TEMP/AuthKey_${RAW_APPLE_API_KEY}.p8"
+              printf '%s\n' "$RAW_APPLE_API_KEY_P8" > "$KEY_PATH"
+              chmod 600 "$KEY_PATH"
+              echo "APPLE_API_KEY=$RAW_APPLE_API_KEY" >> "$GITHUB_ENV"
+              echo "APPLE_API_ISSUER=$RAW_APPLE_API_ISSUER" >> "$GITHUB_ENV"
+              echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+            elif [ -n "$RAW_APPLE_ID" ]; then
               echo "APPLE_ID=$RAW_APPLE_ID" >> "$GITHUB_ENV"
-            fi
-            if [ -n "$RAW_APPLE_PASSWORD" ]; then
               echo "APPLE_PASSWORD=$RAW_APPLE_PASSWORD" >> "$GITHUB_ENV"
-            fi
-            if [ -n "$RAW_APPLE_TEAM_ID" ]; then
               echo "APPLE_TEAM_ID=$RAW_APPLE_TEAM_ID" >> "$GITHUB_ENV"
             fi
           else
@@ -113,6 +119,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: ${{ matrix.args }}
+
+      - name: Notarize and staple macOS DMG
+        if: matrix.platform == 'macos-latest' && env.APPLE_API_KEY_PATH != ''
+        run: |
+          DMG=$(find src-tauri/target -path '*/release/bundle/dmg/*.dmg' | head -n 1)
+          test -n "$DMG"
+          xcrun notarytool submit "$DMG" \
+            --key "$APPLE_API_KEY_PATH" \
+            --key-id "$APPLE_API_KEY" \
+            --issuer "$APPLE_API_ISSUER" \
+            --wait
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          spctl -a -vvv -t open --context context:primary-signature "$DMG"
 
       - uses: actions/upload-artifact@v4
         with:
