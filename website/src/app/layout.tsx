@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { DevCopyEditor } from "@/components/DevCopyEditor";
 import { SITE_META } from "@/content/copy";
 import "@/styles/tokens.css";
 import "@/styles/site.css";
@@ -48,7 +49,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {process.env.NODE_ENV === "development" && <DevCopyEditor />}
+      </body>
     </html>
   );
 }

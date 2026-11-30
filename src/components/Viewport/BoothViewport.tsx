@@ -564,7 +564,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
               style={{ pointerEvents: "auto" }}
               onClick={() => setViewMode("live")}
             >
-              Return to Live Stage
+              Live Stage
             </button>
           </div>
           <div className="compare-container">
@@ -611,7 +611,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
               style={{ pointerEvents: "auto" }}
               onClick={() => setViewMode("live")}
             >
-              Back to Live Stage
+              Live Stage
             </button>
           </div>
           <div className="viewport-frame-wrap" style={{ width: frameW, height: frameH }}>
@@ -676,7 +676,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
                   {previewFrame.elapsed_ms} ms
                 </span>
               ) : (
-                <span>{loadingModel ? "Building brick geometry..." : "Ready"}</span>
+                <span>{loadingModel ? "Loading bricks..." : "Ready"}</span>
               )}
             </div>
           )}
@@ -713,11 +713,10 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
             <div className="empty-icon-ring">
               <FolderOpen size={24} />
             </div>
-            <h2>Open or drop a BrickLink Studio model</h2>
+            <h2>Drop a BrickLink Studio MOC</h2>
             <p>
-              Drop a <code>.io</code>, <code>.ldr</code>, or <code>.mpd</code> model anywhere in
-              this window — or drop a <code>.hdr</code>/<code>.exr</code> environment or{" "}
-              <code>.zip</code> Custom Part Pack.
+              Drop an <code>.io</code>, <code>.ldr</code>, or <code>.mpd</code> model here—or drop
+              an <code>.hdr</code>/<code>.exr</code> light or <code>.zip</code> part pack.
             </p>
             <button className="btn btn-primary" onClick={onOpenModelPicker}>
               <FolderOpen size={14} />
@@ -765,7 +764,7 @@ export const BoothViewport: React.FC<BoothViewportProps> = ({
           <div className="render-progress-bar">
             <div className="field-inline">
               <span style={{ fontWeight: 500 }}>
-                {progress?.phase || (loadingModel ? "Extracting & building model..." : "Rendering...")}
+                {progress?.phase || (loadingModel ? "Loading model..." : "Rendering...")}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {progress?.remaining && (

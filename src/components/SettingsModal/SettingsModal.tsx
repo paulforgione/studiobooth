@@ -36,7 +36,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="modal-backdrop" onClick={() => setOpen(false)}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <strong style={{ fontSize: 14 }}>Studio Booth Settings</strong>
+          <strong style={{ fontSize: 14 }}>Settings</strong>
           <button className="btn btn-ghost" onClick={() => setOpen(false)}>
             <X size={15} />
           </button>
@@ -47,7 +47,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <section className="field-row">
             <div className="field-inline">
               <strong style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                <Cpu size={14} color="var(--accent)" /> Cycles Compute Device
+                <Cpu size={14} color="var(--accent)" /> GPU Rendering
               </strong>
             </div>
             <div className="field-inline">
@@ -58,7 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onSaveSettings({ ...settings, compute_backend: e.target.value })
                 }
               >
-                <option value="AUTO">Auto-Select Fastest (Recommended)</option>
+                <option value="AUTO">Auto (Fastest GPU)</option>
                 <option value="OPTIX">NVIDIA OptiX (RT Cores)</option>
                 <option value="CUDA">NVIDIA CUDA</option>
                 <option value="HIP">AMD HIP / HIP-RT</option>
@@ -73,8 +73,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 value={settings.denoiser}
                 onChange={(e) => onSaveSettings({ ...settings, denoiser: e.target.value })}
               >
-                <option value="OIDN">OpenImageDenoise (OIDN — Universal Default)</option>
-                <option value="OPTIX">NVIDIA OptiX Denoiser (RTX Only)</option>
+                <option value="OIDN">OIDN (Default)</option>
+                <option value="OPTIX">OptiX (RTX Only)</option>
               </select>
             </div>
             {devices.length > 0 && (
@@ -86,23 +86,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Blender Runtime */}
           <section className="field-row" style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
-            <strong>Blender Runtime (4.2+ through 5.x)</strong>
+            <strong>Blender Engine (4.2+)</strong>
             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
               {blender ? (
                 <>
                   Active: <strong>Blender {blender.version}</strong>{" "}
-                  {blender.managed ? "(Managed Download)" : "(Installed)"}
+                  {blender.managed ? "(Managed)" : "(Installed)"}
                   <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                     {blender.path}
                   </div>
                 </>
               ) : (
-                "No Blender installation detected yet."
+                "Blender not found yet."
               )}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" onClick={onPickBlenderPath}>
-                Locate Blender Executable...
+                Locate...
               </button>
               <button
                 className="btn btn-primary"
@@ -110,7 +110,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={onDownloadBlender}
               >
                 <Download size={13} />
-                Download Managed Blender
+                Download Blender
               </button>
             </div>
           </section>
@@ -118,11 +118,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Part Library & Custom Part Packs */}
           <section className="field-row" style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
             <div className="field-inline">
-              <strong>Custom Part Packs (Fabuland, Bionicle, Decals)</strong>
+              <strong>Custom Part Packs</strong>
               <div style={{ display: "flex", gap: 6 }}>
                 <button className="btn btn-sm" onClick={onImportPackZip}>
                   <PackagePlus size={12} />
-                  Import .zip Pack
+                  Import .zip
                 </button>
                 <button className="btn btn-sm" onClick={onLinkPackFolder}>
                   <FolderPlus size={12} />
@@ -133,8 +133,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {settings.custom_part_packs.length === 0 ? (
               <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                No Custom Part Packs added yet. Packs are searched case-insensitively before
-                Studio&apos;s built-in libraries.
+                Drop or import .zip packs (Fabuland, Bionicle, custom decals). Checked before
+                Studio&apos;s built-in parts.
               </div>
             ) : (
               settings.custom_part_packs.map((pack) => (
@@ -194,7 +194,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <div style={{ color: "var(--text-secondary)" }}>
-                <strong>Auto-Discovered Studio Libraries</strong>
+                <strong>Detected Part Libraries</strong>
               </div>
               <div className="mono">
                 LDraw: {discovered?.studio_ldraw_dir || discovered?.standalone_ldraw_dir || "Not found"}
@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Studio Updates: {discovered?.studio_new_parts_updates_dir || "Not found"}
               </div>
               <div className="mono">
-                Studio HDRIs: {discovered?.studio_hdris.length ?? 0} discovered
+                Studio HDRIs: {discovered?.studio_hdris.length ?? 0} found
               </div>
               <div style={{ marginTop: 4 }}>
                 <button
@@ -215,7 +215,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={onDownloadLdraw}
                 >
                   <Download size={12} />
-                  Download Official LDraw complete.zip (Fallback)
+                  Download LDraw Library
                 </button>
               </div>
             </div>

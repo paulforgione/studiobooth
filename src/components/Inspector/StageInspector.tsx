@@ -220,8 +220,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                     fontSize: 12,
                   }}
                 >
-                  Save your favorite lighting, backdrop, and material combinations here for instant
-                  reuse across models.
+                  Save lighting, backdrop, and realism setups to reuse on any MOC.
                 </div>
               ) : (
                 presets.map((p) => (
@@ -273,7 +272,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
             <button className="section-header" onClick={() => toggleSection("camera")}>
               <span className="section-title">
                 <Camera size={14} className="section-icon" />
-                Camera &amp; Depth of Field
+                Camera &amp; Focus
               </span>
               {openSections.camera ? (
                 <ChevronDown size={14} className="section-chevron" />
@@ -436,7 +435,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
             <button className="section-header" onClick={() => toggleSection("lighting")}>
               <span className="section-title">
                 <Sun size={14} className="section-icon" />
-                Lighting &amp; Environment
+                Lighting
               </span>
               {openSections.lighting ? (
                 <ChevronDown size={14} className="section-chevron" />
@@ -477,7 +476,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
 
                 {studioEnvs.length > 0 && (
                   <div className="field-row">
-                    <span className="field-label">From BrickLink Studio (local)</span>
+                    <span className="field-label">BrickLink Studio HDRIs</span>
                     <div className="preset-grid">
                       {studioEnvs.map((env) => (
                         <button
@@ -515,12 +514,12 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                   <FolderOpen size={13} />
                   {stage.lighting.preset_id === "custom" && stage.lighting.hdri_path
                     ? `HDRI: ${stage.lighting.hdri_path.split(/[\\/]/).pop()}`
-                    : "Load Custom .hdr / .exr..."}
+                    : "Load .hdr / .exr..."}
                 </button>
 
                 <div className="field-row">
                   <div className="field-label">
-                    <span>Environment rotation</span>
+                    <span>Light rotation</span>
                     <span className="field-value tabular">
                       {Math.round(stage.lighting.rotation_deg)}°
                     </span>
@@ -548,7 +547,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
 
                 <div className="field-row">
                   <div className="field-label">
-                    <span>Exposure / intensity</span>
+                    <span>Exposure</span>
                     <span className="field-value tabular">
                       {stage.lighting.exposure.toFixed(2)}×
                     </span>
@@ -654,7 +653,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                 )}
 
                 <label className="studio-toggle-row">
-                  <span className="toggle-caption">Floor shadow catcher</span>
+                  <span className="toggle-caption">Floor shadows</span>
                   <StudioSwitch
                     checked={stage.background.shadow_catcher}
                     ariaLabel="Floor shadow catcher"
@@ -706,7 +705,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
             <button className="section-header" onClick={() => toggleSection("realism")}>
               <span className="section-title">
                 <Sparkles size={14} className="section-icon" />
-                Brick Material &amp; Realism
+                Brick Realism
               </span>
               {openSections.realism ? (
                 <ChevronDown size={14} className="section-chevron" />
@@ -746,7 +745,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                 </div>
 
                 <div className="field-row">
-                  <span className="field-label">Seams &amp; edge bevels</span>
+                  <span className="field-label">Edge bevels</span>
                   <div className="segmented">
                     {(["none", "subtle", "realistic"] as const).map((bm) => (
                       <button
@@ -795,7 +794,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
 
                 <div className="field-row">
                   <div className="field-label">
-                    <span>Fingerprints &amp; smudges</span>
+                    <span>Smudges</span>
                     <span className="field-value tabular">
                       {Math.round(stage.realism.fingerprints * 100)}%
                     </span>
@@ -829,7 +828,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
             <button className="section-header" onClick={() => toggleSection("output")}>
               <span className="section-title">
                 <Play size={14} className="section-icon" />
-                Output, Quality &amp; Export
+                Output &amp; Export
               </span>
               {openSections.output ? (
                 <ChevronDown size={14} className="section-chevron" />
@@ -957,10 +956,10 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                 </div>
 
                 <label className="studio-toggle-row">
-                  <span className="toggle-caption">Export Photoshop PNG layers</span>
+                  <span className="toggle-caption">Split PNG layers</span>
                   <StudioSwitch
                     checked={stage.output.export_png_layers}
-                    ariaLabel="Export Photoshop-ready PNG layers"
+                    ariaLabel="Split PNG layers"
                     onChange={(checked) =>
                       setStage((prev) => ({
                         ...prev,
@@ -971,7 +970,7 @@ export const StageInspector: React.FC<StageInspectorProps> = ({
                 </label>
 
                 <div className="field-row">
-                  <span className="field-label">Destination folder</span>
+                  <span className="field-label">Save to</span>
                   <button className="btn" onClick={onPickOutputDir} title={stage.output.output_dir}>
                     <FolderOpen size={13} />
                     <span

@@ -38,8 +38,7 @@ export const HistoryStrip: React.FC<HistoryStripProps> = ({ onRevealOutput }) =>
 
       {history.length === 0 ? (
         <div style={{ color: "var(--text-muted)", fontSize: 12, paddingLeft: 8 }}>
-          Completed renders from this session appear here for instant inspection and A/B split-screen
-          comparison.
+          Finished renders appear here for inspection and A/B wipe compare.
         </div>
       ) : (
         history.map((item) => {

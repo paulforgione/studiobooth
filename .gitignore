@@ -28,3 +28,5 @@ tmp/
 test_output/
 *.exr
 *.log
+.copy-edits*.json
+website/.copy-edits*.json

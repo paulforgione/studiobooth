@@ -32,7 +32,7 @@ export const QueueDrawer: React.FC<QueueDrawerProps> = ({
         <div>
           <strong style={{ fontSize: 13 }}>Render Queue</strong>
           <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-            {pendingCount} pending · Persisted across restarts
+            {pendingCount} queued
           </div>
         </div>
         <button className="btn btn-ghost" onClick={() => setOpen(false)}>
@@ -71,8 +71,7 @@ export const QueueDrawer: React.FC<QueueDrawerProps> = ({
       <div className="queue-list">
         {queue.jobs.length === 0 ? (
           <div style={{ padding: 20, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>
-            No render jobs queued yet. Click <strong>Add to Queue</strong> to snapshot camera angles
-            or multiple models.
+            Queue is empty. Use <strong>Add to Queue</strong> to batch angles or MOCs.
           </div>
         ) : (
           queue.jobs.map((job) => (

@@ -12,6 +12,7 @@ import {
 
 import { api } from "./api/tauriBridge";
 import { StatusBanners } from "./components/Banners/StatusBanners";
+import { DevCopyEditor } from "./components/DevCopyEditor/DevCopyEditor";
 import { HistoryStrip } from "./components/HistoryStrip/HistoryStrip";
 import { StageInspector } from "./components/Inspector/StageInspector";
 import { QueueDrawer } from "./components/QueueDrawer/QueueDrawer";
@@ -243,7 +244,7 @@ export const App: React.FC = () => {
                 useBoothStore
                   .getState()
                   .setError(
-                    "Unsupported dropped file. Drop a .io/.ldr/.mpd model, .hdr/.exr environment, or .zip Custom Part Pack."
+                    "Unsupported file. Drop a .io/.ldr/.mpd MOC, .hdr/.exr light, or .zip part pack."
                   );
               }
             }
@@ -377,7 +378,7 @@ export const App: React.FC = () => {
             />
             <div className="brand-text">
               <span className="brand-title">Studio Booth</span>
-              <span className="brand-subtitle">Cycles Renderer</span>
+              <span className="brand-subtitle">GPU MOC Booth</span>
             </div>
           </div>
 
@@ -563,14 +564,16 @@ export const App: React.FC = () => {
             <div className="empty-icon-ring">
               <Upload size={24} />
             </div>
-            <strong style={{ fontSize: 15 }}>Drop to open in Studio Booth</strong>
+            <strong style={{ fontSize: 15 }}>Drop to open</strong>
             <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-              <code>.io</code> / <code>.ldr</code> / <code>.mpd</code> model, <code>.hdr</code> /{" "}
-              <code>.exr</code> lighting, or <code>.zip</code> Custom Part Pack
+              <code>.io</code> / <code>.ldr</code> / <code>.mpd</code> MOC · <code>.hdr</code> /{" "}
+              <code>.exr</code> light · <code>.zip</code> part pack
             </span>
           </div>
         </div>
       )}
+
+      {import.meta.env.DEV && <DevCopyEditor />}
     </div>
   );
 };

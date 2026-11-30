@@ -50,8 +50,7 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
         <div className="banner banner-warning">
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={14} />
-            Blender (4.2+–5.x) was not detected. Install Blender from blender.org or download a
-            managed headless build.
+            Blender 4.2+ not found. Studio Booth runs it silently for GPU rendering.
           </span>
           <div style={{ display: "flex", gap: 6 }}>
             <button
@@ -61,11 +60,11 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
               onClick={onDownloadBlender}
             >
               <Download size={12} />
-              Download Headless Blender
+              Install Blender
             </button>
             <button className="btn" style={{ height: 24 }} onClick={() => setSettingsOpen(true)}>
               <Settings size={12} />
-              Locate Blender
+              Locate
             </button>
           </div>
         </div>
@@ -74,10 +73,10 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
       {blender && !blender.supported && (
         <div className="banner banner-warning">
           <span>
-            Detected Blender {blender.version}, which is outside the tested 4.2+–5.x range.
+            Blender {blender.version} detected (4.2–5.x recommended).
           </span>
           <button className="btn" style={{ height: 24 }} onClick={() => setSettingsOpen(true)}>
-            Configure Blender
+            Settings
           </button>
         </div>
       )}
@@ -86,7 +85,7 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
         <div className="banner banner-warning">
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={14} />
-            No BrickLink Studio or standalone LDraw Part Library found.
+            No BrickLink Studio or LDraw parts library found.
           </span>
           <div style={{ display: "flex", gap: 6 }}>
             <button
@@ -96,7 +95,7 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
               onClick={onDownloadLdraw}
             >
               <Download size={12} />
-              Download Official LDraw complete.zip
+              Download LDraw
             </button>
             <button className="btn" style={{ height: 24 }} onClick={() => setSettingsOpen(true)}>
               Pick Folder
@@ -108,12 +107,12 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
       {modelChanged && (
         <div className="banner banner-info">
           <span>
-            <strong>Model Updated on Disk</strong> — BrickLink Studio saved changes to{" "}
-            <code>{model?.modelName}</code>.
+            <strong>Changes detected</strong> — <code>{model?.modelName}</code> was saved in
+            BrickLink Studio.
           </span>
           <button className="btn btn-primary" style={{ height: 24 }} onClick={onReloadModel}>
             <RefreshCw size={12} />
-            Reload Model (Keep Stage)
+            Reload (Keep Stage)
           </button>
         </div>
       )}
@@ -123,8 +122,8 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
           <div className="field-inline">
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <AlertTriangle size={14} />
-              {model.missingParts.length} missing part{model.missingParts.length === 1 ? "" : "s"} in
-              Part Library (e.g., Custom Part Pack not linked yet).
+              {model.missingParts.length} missing part{model.missingParts.length === 1 ? "" : "s"} —
+              link a custom part pack if needed.
             </span>
             <div style={{ display: "flex", gap: 6 }}>
               <button
@@ -132,10 +131,10 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
                 style={{ height: 24 }}
                 onClick={() => setShowMissingList((v) => !v)}
               >
-                {showMissingList ? "Hide List" : "Show Parts"}
+                {showMissingList ? "Hide" : "Show Parts"}
               </button>
               <button className="btn" style={{ height: 24 }} onClick={() => setSettingsOpen(true)}>
-                Add Custom Part Pack
+                Add Pack
               </button>
             </div>
           </div>
